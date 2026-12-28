@@ -1,0 +1,107 @@
+// Checks cards, events and walking
+const assert = require("node:assert"), { read, load, between } = require("./load.cjs");
+const { CARDS, EVENTS, GOAL, GATE, SHOPS, GUNTHER_LOOT, SLOPE_START, steal } = load(read("cards.js"), "CARDS", "EVENTS", "GOAL", "GATE", "SHOPS", "GUNTHER_LOOT", "SLOPE_START", "steal");
+
+const player = (pos = 10, coins = 6, cards = []) => ({ name: "x", pos, coins, cards: [...cards], slowed: false });
+const card = name => CARDS.find(c => c.name === name), event = name => EVENTS.find(e => e.name === name);
+const positions = players => players.map(p => p.pos), money = players => players.map(p => p.coins);
+
+// ---------- Cards ----------
+{
+  const me = player(), other = player(20), buff = {};
+  ["Doppel-Wumms", "Laminierter Zettel", "Wäre, wäre, Fahrradkette", "Passat, linke Spur"].forEach(n => card(n).run(me, other, buff));
+  assert.deepEqual(buff, { double: true, half: true, chance: true, bump: true });
+  card("Rundfunkbeitrag").run(me, other, buff); assert.equal(me.coins, 12);
+  card("Schienenersatzverkehr").run(me, other, buff); assert(other.slowed);
+  assert(!card("Handtuch drauf").canUse(me, other));
+  other.cards = [2]; assert(card("Handtuch drauf").canUse(me, other));
+  card("Handtuch drauf").run(me, other, buff); assert.deepEqual([me.cards, other.cards], [[2], []]);
+  assert(card("Passat, linke Spur").canUse(player(3), player(5)) && !card("Passat, linke Spur").canUse(player(5), player(5)));
+}
+
+// ---------- Single events ----------
+{
+  const a = player(), b = player(20);
+  event("Platztausch").run(a, [b]); assert.deepEqual(positions([a, b]), [20, 10]);
+  event("Platztausch").run(a, [b]); assert.equal(a.coins, 14);                       // already in front: coins instead
+  event("Piratenbeute").run(a, [b]); assert.equal(b.coins, 3);
+  const four = [player(30), player(20), player(25), player(2)];
+  event("Riesenwelle").run(four[1], [four[0], four[2], four[3]]); assert.deepEqual(positions(four), [26, 20, 21, 0]);
+  const pot = [player(1, 2), player(1, 5), player(1, 4)];
+  assert.match(event("Münzduell").run(pot[0], [pot[1], pot[2]], [5, 4]), /9/); assert.deepEqual(money(pot), [11, 0, 0]);
+}
+EVENTS.forEach(e => assert(!!e.roll !== !!e.run, `${e.name}: either rolls or acts`));
+
+// ---------- Every event that can come up changes something for every winner ----------
+const pick = list => list[Math.floor(Math.random() * list.length)];
+for (let i = 0; i < 60000; i++) {
+  const players = Array.from({ length: pick([2, 3, 4]) }, () => player(pick([0, 2, 4, 9, 21, 48]), pick([0, 1, 5, 9]), pick([[], [1], [1, 2, 3]])));
+  for (const e of EVENTS.filter(e => e.run && e.weight)) {
+    if (e.canUse && !players.every(p => e.canUse(p, players.filter(o => o !== p)))) continue;
+    const after = structuredClone(players), winner = pick([...players.keys()]), text = e.run(after[winner], after.filter((_, k) => k !== winner));
+    assert.notDeepEqual(after, players, e.name);
+    assert(!/ 0 /.test(text), text);
+    assert(after.every(p => p.coins >= 0 && p.pos >= 0 && p.cards.length <= 3), e.name);
+  }
+}
+
+// ---------- Walking: shops, pets, bumping, barrier ----------
+{
+  const game = read("game.js"), state = { pets: [{ field: 20, who: 0 }, { field: 30, who: 1 }] };
+  const advance = new Function("SHOPS", "GOAL", "GATE", "steal", "GUNTHER_LOOT", "s", `let hasLeft = [];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "\n};")}\n}; return advance;`)(SHOPS, GOAL, GATE, steal, GUNTHER_LOOT, state);
+
+  let players = [player(5), player(8)], walk = advance(players, 0, 6, "question", true);
+  assert.deepEqual([players[0].pos, walk.rest, walk.stopped, walk.bumped.length], [7, 4, true, 0]);       // stops at the shop
+  walk = advance(players, 0, walk.rest, "question", walk.bump);
+  assert.deepEqual([positions(players), walk.bumped, walk.rest], [[11, 6], [1], 0]);                       // then bumps the opponent back
+  players = [player(48), player(1)]; advance(players, 0, 6, "question"); assert.equal(players[0].pos, GATE); // nobody passes the barrier by rolling
+  state.pets[0].who = -1;
+  players = [player(18), player(1)]; walk = advance(players, 0, 5, "question");
+  assert.deepEqual([players[0].pos, walk.rest, walk.stopped], [20, 3, true]);                              // stops at a hungry pet
+  state.pets = [{ field: 20, who: 1 }, { field: 30, who: 0 }];
+  players = [player(25), player(26)]; walk = advance(players, 0, 2, "question");
+  assert.deepEqual([walk.loot, money(players)], [3, [9, 3]]);                                              // Gunther steals when overtaking
+  state.pets = [{ field: 20, who: -1 }, { field: 30, who: 0 }];
+  players = [player(25, 0), player(26, 2), player(27, 9), player(28, 9)]; walk = advance(players, 0, 3, "question", true);
+  assert.deepEqual([positions(players), walk.bumped, walk.loot], [[28, 24, 25, 26], [1, 2, 3], 8]);
+}
+
+// ---------- Dice cards ----------
+{
+  const game = read("game.js"), state = {}; let committed;
+  const [rollDie, diceCount] = new Function("s", "commit", `${read("cards.js")} let hasLeft = [], turnTimer = 0; const random = n => Math.floor(Math.random() * n);
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "// Each food exists")} return [rollDie, diceCount];`)(state, z => { committed = z; });
+  const roll = (buff, { kind = "question", cow = -1, slowed = false } = {}) => {
+    Object.assign(state, { phase: "ready-to-roll", ev: 1, buff, move: { who: 0, kind }, pets: [{ field: 20, who: cow }, { field: 30, who: 1 }], players: [{ ...player(0), slowed }, player(0)] });
+    rollDie(); return { ...committed, steps: committed.players[0].pos + committed.move.rest };
+  };
+  const buffOf = name => { const buff = {}; card(name).run(player(), player(), buff); return buff; };
+  for (let i = 0; i < 3000; i++) {
+    let r = roll({}); assert.deepEqual([r.dice.length, r.steps], [1, r.dice[0]]);
+    r = roll(buffOf("Kong Strong")); assert.deepEqual([r.dice.length, r.steps], [2, r.dice[0] + r.dice[1]]);
+    r = roll(buffOf("Kong Strong"), { cow: 0, slowed: true }); assert.equal(r.steps, Math.ceil((r.dice[0] + r.dice[1] + (r.moo ? 2 : 0)) / 2));
+    r = roll(buffOf("Nougat Crossong")); assert(r.dice[0] >= 4 && r.dice[0] <= 6 && r.steps === r.dice[0]);
+    r = roll(buffOf("Pudding mit Gabel"), { cow: 0 }); assert.equal(r.steps, r.dice[0] < 4 ? 1 : (r.dice[0] + (r.moo ? 2 : 0)) * 3);
+    r = roll(buffOf("Pudding mit Gabel"), { kind: "duel" }); assert.equal(r.steps, r.dice[0] * 2);              // a duel roll ignores dice cards
+    assert.deepEqual(r.buff, {});
+  }
+}
+
+// ---------- Slippery slope behind the last shop ----------
+{
+  const game = read("game.js"), state = {}; let committed, skipped = 0;
+  const [slideFor, afterWrong] = new Function("s", "commit", "nextTurn", `${read("cards.js")} let hasLeft = [];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const slideFor =", "// Walks n fields")} return [slideFor, afterWrong];`)(state, z => { committed = z; }, () => { skipped++; });
+  assert.equal(SLOPE_START, 42);
+  assert.equal(slideFor([player(41), player(1)], 0), null);                                                // not yet at the shop itself
+  assert.deepEqual(slideFor([player(48), player(20)], 0), { fields: 3, coins: 5, to: 1 });
+  assert.deepEqual(slideFor([player(42, 2), player(20)], 0), { fields: 1, coins: 2, to: 1 });              // the last shop catches everybody
+  assert.deepEqual(slideFor([player(45), player(48)], 0), { fields: 1, coins: 0, to: -1 });                // the last one is spared
+  assert.deepEqual(slideFor([player(45), player(45)], 0), { fields: 1, coins: 0, to: -1 });
+  assert.equal(slideFor([player(47), player(9, 8), player(9, 3), { ...player(2), out: true }], 0).to, 2);  // a tie goes to the poorer one, quitters get nothing
+  Object.assign(state, { turn: 0, players: [player(48), player(20)] }); afterWrong();
+  assert.deepEqual([committed.phase, committed.before, positions(committed.players), money(committed.players)], ["slide", [48, 20], [45, 20], [1, 11]]);
+  state.players = [player(30), player(20)]; afterWrong(); assert.equal(skipped, 1);
+}
+console.log("rules ok");

@@ -1,0 +1,41 @@
+# Rebuilds the game after an edit on GitHub, so new questions reach the page without a local build
+name: Build
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "tools/**", "questions.js"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: build
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      # questions.js in the root is generated. If only that file was edited, the edit counts and moves to src/.
+      - name: Take over questions edited in the root
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" HEAD)
+            if grep -qx questions.js <<<"$changed" && ! grep -qx src/questions.js <<<"$changed"; then cp questions.js src/questions.js; fi
+          fi
+      - run: npm test
+      - run: npm run build
+      - name: Commit the built files
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git add index.html questions.js scenery.js src/questions.js
+          if git diff --cached --quiet; then echo "Already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build the game"
+          git push
+          # Pushes made by a workflow do not start a Pages build on their own
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
