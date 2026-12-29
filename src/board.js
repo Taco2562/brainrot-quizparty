@@ -6,7 +6,7 @@ const Board = (() => {
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
-    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => `<svg ${WORLD} id="waves${i}"></svg><svg viewBox="-60 -140 1560 980" class="surf" aria-hidden="true" id="surf${i}"></svg>`).join("")}</div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
+    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => `<svg ${WORLD} id="waves${i}"></svg><svg viewBox="-60 -140 1660 980" class="surf" aria-hidden="true" id="surf${i}"></svg>`).join("")}</div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
   const $ = id => document.getElementById(id), world = $("world"), pieces = $("pieces");
   const r1 = v => Math.round(v * 10) / 10, px = (x, y) => `translate(${r1(x)}px,${r1(y)}px)`;
 
@@ -40,21 +40,22 @@ const Board = (() => {
   const piece = (id, art) => `<svg id="${id}" class="piece" viewBox="-60 -130 120 150">${art}</svg>`;
   const setFigures = f => {
     figs = f; if (positions.length !== f.length) positions = f.map(() => 0);
-    pieces.innerHTML = f.map((n, i) => piece("pawn" + i, `<ellipse cx="8" cy="3" rx="32" ry="11" fill="#1c1408" opacity=".4"/><ellipse rx="29" ry="10" fill="${COLORS[i]}" stroke="#e3b75a" stroke-width="3"/><g transform="translate(0 2)scale(.92)"><g class="body">${FIGURES[n].icon}</g></g>`)).join("")
-      + PET_ART.map((t, n) => piece("pet" + n, `<ellipse cx="6" cy="0" rx="${n ? 42 : 32}" ry="${n ? 5 : 7}" fill="#1c1408" opacity=".35"/><g class="body">${n ? `<g transform="scale(.94)">${t.svg}</g>` : t.svg}</g><g class="hunger" transform="translate(0 ${n ? 26 : -4})"><path d="M-4-80 2-88H-8Q-20-88-20-100T-8-112H12Q24-112 24-100T12-88H8Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-10 -112)" ${foodIcon(n)}</g></g>`)).join("");
+    pieces.innerHTML = f.map((n, i) => piece("pawn" + i, `<ellipse cx="8" cy="3" rx="32" ry="11" fill="#1c1408" opacity=".4"/><ellipse rx="29" ry="10" fill="${COLORS[i]}" stroke="#e3b75a" stroke-width="3"/><g transform="translate(0 2)scale(.72)"><g class="body">${FIGURES[n].icon}</g></g>`)).join("")
+      + PET_ART.map((t, n) => piece("pet" + n, `<ellipse cx="6" cy="0" rx="${n ? 42 : 32}" ry="${n ? 5 : 7}" fill="#1c1408" opacity=".35"/><g class="body"><g transform="scale(${t.k})">${t.svg}</g></g><g class="hunger" transform="translate(0 ${n ? 26 : -4})"><path d="M-4-80 2-88H-8Q-20-88-20-100T-8-112H12Q24-112 24-100T12-88H8Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-10 -112)" ${foodIcon(n)}</g></g>`)).join("");
     setPets(pets);
   };
 
   // ---------- Camera: [x, y, width] of the visible part of the world ----------
   const measure = () => { size = [root.clientWidth || 1, root.clientHeight || 1]; };
+  const MAP = [800, -134, 1390, 816];   // middle, upper edge, width and height of everything that belongs to the game
   const isPortrait = () => size[0] / Math.max(1, size[1]) < 1.25;
   const target = (at = spot(positions[focus] ?? positions[0])) => {
     const [w, h] = size, a = w / h;
     if (active && closeUp && !mapView && !isPortrait()) { const bw = Math.max(760, 430 * a); return [at[0] - bw / 2, at[1] - bw / a * .58, bw]; }   // close to whoever walks
     if (!active || mapView || !isPortrait()) {
       // With three or four players a whole row of players covers the top, which must not hide the board
-      if (active && figs.length > 2) { const q = Math.min(.3, 88 / h), bh = Math.max(1230 / a, 720 / (1 - q)); return [725 - bh * a / 2, -45 - q * bh - (bh * (1 - q) - 720) / 2, bh * a]; }
-      const bw = Math.max(1230, 720 * a); return [725 - bw / 2, 315 - bw / a / 2, bw]; }
+      if (active && figs.length > 2) { const q = Math.min(.3, 88 / h), bh = Math.max(MAP[2] / a, MAP[3] / (1 - q)); return [MAP[0] - bh * a / 2, MAP[1] - q * bh - (bh * (1 - q) - MAP[3]) / 2, bh * a]; }
+      const bw = Math.max(MAP[2], MAP[3] * a); return [MAP[0] - bw / 2, MAP[1] + MAP[3] / 2 - bw / a / 2, bw]; }
     const bw = Math.max(430, Math.min(620, 520 * a)), bh = bw / a;
     return [at[0] - bw / 2, at[1] - bh * (figs.length > 2 ? .74 : .55), bw];
   };
@@ -141,7 +142,7 @@ const Board = (() => {
   const look = (x, y, width) => {
     if (!manual) halt();
     manual = true; width = clamp(width, 260, Math.max(1500, 900 * size[0] / size[1])); const height = width * size[1] / size[0];
-    setCam([clamp(x, -width / 2, 1450 - width / 2), clamp(y, -100 - height / 2, 760 - height / 2), width]);
+    setCam([clamp(x, -width / 2, 1600 - width / 2), clamp(y, -140 - height / 2, 760 - height / 2), width]);
   };
   const zoomAt = (x, y, factor) => { const [wx, wy] = toWorld(x, y), width = clamp(cam[2] * factor, 260, Math.max(1500, 900 * size[0] / size[1])), k = width / cam[2]; look(wx - (wx - cam[0]) * k, wy - (wy - cam[1]) * k, width); };
   // While a figure walks the camera belongs to the game

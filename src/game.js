@@ -35,7 +35,7 @@ const ICONS = {
   other: "M9 9a3 3 0 1 1 4 2.8q-1 .6-1 2.2M12 17.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18",   // for categories without an icon of their own
 };
 const iconSvg = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`, icon = k => iconSvg(ICONS[k.id] ?? ICONS.other);
-const COIN = `<svg class="mz" viewBox="0 0 20 20" aria-label="Münzen"><circle cx="10" cy="10" r="9" fill="#ffc91f" stroke="#c98a00" stroke-width="2"/><path d="M10 6v8" stroke="#c98a00" stroke-width="3" stroke-linecap="round"/></svg>`;
+const COIN = `<svg class="mz" viewBox="0 0 20 20" aria-label="Münzen"><circle cx="10" cy="10" r="9" fill="#f4c64e" stroke="#2b2230" stroke-width="2"/><path d="M10 6v8" stroke="#2b2230" stroke-width="3" stroke-linecap="round"/></svg>`;
 
 // The questions load in the background while the menu is already usable. A game waits for them.
 const questionsReady = new Promise(done => { $("questions").addEventListener("load", done); $("questions").addEventListener("error", () => toast("Die Fragen konnten nicht geladen werden. Bitte lade die Seite neu.")); });
@@ -425,7 +425,7 @@ const hud = (z, before) => {
   $("hud").classList.toggle("crowd", isCrowd(z));
   $("hud").innerHTML = z.players.map((p, i) => { if (p.out || hasLeft[i]) return ""; const rest = GOAL - (before ? before[i] : p.pos); return `<div class="pl ${actor(z) === i && z.phase !== "end" ? "on" : ""} ${awaySince[i] ? "away" : ""}" style="--c:${COLORS[i]}">${Board.portrait(p.fig, i)}<div><b>${esc(p.name)}</b><span>${COIN}<strong>${p.coins}</strong> ${awaySince[i] ? `<span class="offline">offline</span>` : rest ? `noch ${rest}<span class="long"> Felder</span>` : "im Ziel"}</span>${p.cards.length || p.slowed || p.food.some(Boolean) || z.pets.some(b => b.who === i) ? `<div class="minis">${PETS.map((b, n) => (z.pets[n].who === i ? `<i class="pet" title="${b.who} folgt ${esc(p.name)}">${Board.petFace[n]}</i>` : "") + (p.food[n] ? `<i style="--k:${b.food.color}" title="${b.food.name}">${iconSvg(b.food.icon)}</i>` : "")).join("")}${p.cards.map(k => `<i style="--k:${CARDS[k].color}" title="${CARDS[k].name}">${iconSvg(CARDS[k].icon)}</i>`).join("")}${p.slowed ? "<em>klebt fest</em>" : ""}</div>` : ""}</div></div>`; }).join("");
 };
-const dieSvg = n => { const p = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; return `<svg viewBox="0 0 100 100" role="img" aria-label="Würfel zeigt ${n}"><defs><linearGradient id="wf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#d9caa4"/></linearGradient></defs><rect x="5" y="8" width="90" height="90" rx="20" fill="#7d6a42"/><rect x="5" y="3" width="90" height="90" rx="20" fill="url(#wf)"/>${p.map(i => `<circle cx="${26 + (i % 3) * 24}" cy="${24 + Math.floor(i / 3) * 24}" r="8.5" fill="${n === 1 ? "#b9252f" : "#12303c"}"/>`).join("")}</svg>`; };
+const dieSvg = n => { const p = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; return `<svg viewBox="0 0 100 100" role="img" aria-label="Würfel zeigt ${n}"><rect x="5" y="8" width="90" height="90" rx="20" fill="#cbb98c" stroke="#2b2230" stroke-width="5"/><rect x="5" y="3" width="90" height="90" rx="20" fill="#fffdf4" stroke="#2b2230" stroke-width="5"/>${p.map(i => `<circle cx="${26 + (i % 3) * 24}" cy="${24 + Math.floor(i / 3) * 24}" r="8.5" fill="${n === 1 ? "#d14b4b" : "#2b2230"}"/>`).join("")}</svg>`; };
 const cardHtml = (k, extra = "") => `<div class="play-card ${k.rare ? "rare" : ""}" style="--k:${k.color || "#1f5a43"}">${k.art || iconSvg(k.icon)}<b>${k.name.replace("ersatz", "&shy;ersatz")}</b><p>${k.text}</p>${extra}</div>`;
 const modal = (html, className = "") => { const m = $("modal"); m.classList.remove("full"); m.hidden = !html; m.innerHTML = html ? `<div class="card ${className}" role="dialog" aria-modal="true">${html}</div>` : ""; return m; };
 const turnName = z => esc(z.players[z.turn].name);
@@ -479,7 +479,7 @@ const show = async (z, g) => {
     if (bot) later(() => cards.length && !z.used && Math.random() < .7 ? playCard(cards[0]) : choose(atGate ? CATEGORIES.length : z.offer[random(3)]), 1500);
     if (standIn) { $("dock").querySelector(".big").innerHTML = `${name} ist nicht da, der Zug wird übersprungen`; later(nextTurn, 2000); }
   } else if (z.phase === "question") {
-    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum Ziel" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${warning}`;
+    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${warning}`;
     const m = modal(questionHtml(z));
     $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ANSWER_TIME * 1000, fill: "forwards" });
     m.querySelectorAll("[data-a]").forEach(b => b.onclick = () => me && s === z && answer(+b.dataset.a));
@@ -516,7 +516,7 @@ const show = async (z, g) => {
     modal(""); await moveAll(); if (g !== generation) return;
     if (controls(z) && s === z) afterMove();
   } else if (z.phase === "move") {
-    modal(""); $("dock").innerHTML = `<p class="big">${z.move.kind === "gate" ? `${name} läuft ins Ziel!` : `${name} läuft weiter`}</p>`;
+    modal(""); $("dock").innerHTML = `<p class="big">${z.move.kind === "gate" ? `${name} gibt den Antrag ab!` : `${name} läuft weiter`}</p>`;
     await moveAll(); if (g !== generation) return;
     if (controls(z) && s === z) afterMove();
   } else if (z.phase === "field") {
@@ -573,7 +573,7 @@ const show = async (z, g) => {
     const w = z.winner, quitters = z.players.filter(p => p.out), standings = z.players.map((_, i) => i).sort((a, b) => (b === w) - (a === w) || z.players[a].out - z.players[b].out || z.players[b].pos - z.players[a].pos).map(i => z.players[i]);
     beep(523, 659, 784, 1047);
     $("dock").innerHTML = `<p class="big">Partie beendet</p>`;
-    const m = modal(`<div style="--c:${COLORS[w]}">${Board.portrait(z.players[w].fig, w)}</div><h2>${esc(z.players[w].name)} gewinnt!</h2>
+    const m = modal(`<div style="--c:${COLORS[w]}">${Board.portrait(z.players[w].fig, w)}</div><h2>${esc(z.players[w].name)} gewinnt!</h2>${z.out ? "" : `<p class="stamp">Antrag eingegangen</p><p>Der BAföG-Antrag ist abgegeben. Bearbeitungszeit: nur 8 bis 12 Monate.</p>`}
       ${z.out ? `<p>${z.players.length === 2 ? `${esc(z.players[1 - w].name)} hat das Spiel verlassen.` : quitters.length >= z.players.length - 1 ? "Alle anderen haben das Spiel verlassen." : `${esc(z.players[0].name)} hat die Partie für alle beendet. ${esc(z.players[w].name)} lag vorne.`}</p>` : `<p>${standings.map(p => `${esc(p.name)}: ${p.out ? "ausgestiegen, " : ""}${p.ok} von ${p.total} richtig, ${p.coins} Münzen, Feld ${p.pos}`).join("<br>")}</p>`}
       <div class="acts">${z.out || activePlayers(z.players).length < 2 || (session.mode === "online" && !Net.connected()) ? "" : `<button type="button" class="go" id="rematch">Revanche</button>`}<button type="button" class="secondary" id="to-menu">Zum Menü</button></div>`, "win");
     m.insertAdjacentHTML("afterbegin", Array.from({ length: 36 }, (_, i) => `<i class="conf" style="left:${i * 2.8}%;background:${["#e3b75a", "#f6dc93", "#b98427"][i % 3]};animation-delay:-${(i * .73) % 3.4}s"></i>`).join(""));
@@ -625,9 +625,9 @@ const MODES = [["local", "Zu zweit am Gerät"], ["bot", "Gegen Computer"], ["onl
 const playerFrom = i => ({ name: (menu.names[i] || "").trim().slice(0, 16) || `Spieler ${i + 1}`, fig: menu.figs[i] });
 const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</summary><ul>
       <li>Wähle eine Kategorie. Bei einer richtigen Antwort rollt der Würfel von selbst und du läufst so viele Felder vor. Bei einer falschen bleibst du stehen.</li>
-      <li><i style="background:#1f5fae">+${BLUE_COINS}</i>Blau: Du bekommst ${BLUE_COINS} Münzen, immer bevor dort etwas anderes passiert.</li>
-      <li><i style="background:#a8242f">−${RED_COINS}</i>Rot: Du verlierst ${RED_COINS} Münzen.</li>
-      <li><i style="background:#1f7a4d">!</i>Grün: Ereigniskarte. Alle bekommen dieselbe Frage, die schnellste richtige Antwort gewinnt.</li>
+      <li><i style="background:#3f79c4">+${BLUE_COINS}</i>Blau: Du bekommst ${BLUE_COINS} Münzen, immer bevor dort etwas anderes passiert.</li>
+      <li><i style="background:#d14b4b">−${RED_COINS}</i>Rot: Du verlierst ${RED_COINS} Münzen.</li>
+      <li><i style="background:#3f9a5c">!</i>Grün: Ereigniskarte. Alle bekommen dieselbe Frage, die schnellste richtige Antwort gewinnt.</li>
       <li><i style="background:#7d3f98">S</i>Spätis am Wegrand: Läufst du vorbei, kannst du mit deinen Münzen eine Karte kaufen und sie später einsetzen.</li>
       <li>Schätzfragen: Jede ${ESTIMATE_EVERY}. Frage schätzen alle eine Zahl. Wer am nächsten dran ist, gewinnt. Bei Gleichstand zählt die schnellere Antwort.</li>
       <li>Würfelkarten aus dem Laden, für den Wurf nach deiner nächsten richtigen Antwort: ${CARDS.filter(k => k.dice).map(k => `${k.name} (${k.short})`).join(", ")}.</li>
@@ -635,8 +635,9 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li>Begleiter: Das Krokodil Krokuz und die Bartagame Gunther stehen in jeder Partie auf anderen Feldern. Fischbrötchen und Steppengrille gibt es in einem Laden davor, dort hängt ein Schild mit dem Futter. Jedes Futter gibt es nur einmal pro Partie. Wer einen Begleiter füttert, dem folgt er. ${PETS.map(b => `${b.who} ${b.ability}.`).join(" ")}</li>
       <li>Münzduell: Landest du nach deinem Wurf auf dem Feld eines Gegners, setzt jeder dort ${STAKE} Münzen. Wer weniger hat, setzt alles. Die schnellste richtige Antwort bekommt die Einsätze der anderen. Wer keine Münzen hat, macht nicht mit.</li>
       <li>Zu dritt oder zu viert: Karten wie „Rundfunkbeitrag“ und „Schienenersatzverkehr“ setzt du gegen einen Mitspieler deiner Wahl ein. Der Passat und Gunther treffen jeden, den du überholst.</li>
-      <li>Barriere: Kurz vor dem Ziel bleibt jeder stehen. Ab dem nächsten Zug bekommst du dort eine schwere Frage. Richtig heißt Sieg, falsch heißt zurückrutschen und neu anlaufen.</li>
-      <li>Rutschpartie: Auf dem roten Weg nach dem letzten Laden kostet eine falsche Antwort ${SLIDE_FIELDS} Felder und bis zu ${SLIDE_COINS} Münzen, die der Letzte bekommt. Bist du selbst Letzter, rutschst du nur ${SLIDE_FIELDS_LAST} Feld zurück und behältst deine Münzen. Weiter als bis zum letzten Laden rutscht niemand.</li>
+      <li>Ziel: Ganz oben auf dem Berg steht das BAföG-Amt. Wer zuerst ankommt, gibt seinen Antrag ab und gewinnt.</li>
+      <li>Barriere: Kurz vor dem Amt bleibt jeder stehen. Ab dem nächsten Zug bekommst du dort eine schwere Frage. Richtig heißt Sieg, falsch heißt zurückrutschen und neu anlaufen.</li>
+      <li>Rutschpartie: Auf der roten Steilstrecke zum Amt, gleich nach dem letzten Laden, kostet eine falsche Antwort ${SLIDE_FIELDS} Felder und bis zu ${SLIDE_COINS} Münzen, die der Letzte bekommt. Bist du selbst Letzter, rutschst du nur ${SLIDE_FIELDS_LAST} Feld zurück und behältst deine Münzen. Weiter als bis zum letzten Laden rutscht niemand.</li>
       <li>Felder wirken nur nach einer Kategorie-Frage, nicht wenn dich eine Karte oder ein Duell bewegt. Läden öffnen immer.</li></ul></details>`;
 // Can picker below the name. taken() = figures that are locked because somebody else has them
 const figurePicker = (i, taken, next) => {
@@ -647,7 +648,7 @@ const figurePicker = (i, taken, next) => {
 const showMenu = () => {
   if (menu.figs[0] === menu.figs[1]) menu.figs[1] = (menu.figs[0] + 1) % Board.FIGURES.length;
   const row = i => `<div class="row" style="--c:${COLORS[i]}"><div class="fig" id="fig${i}"></div><label for="name${i}">${menu.mode === "local" ? `Spieler ${i + 1}` : "Dein Name"}<input id="name${i}" maxlength="16" autocomplete="off" value="${esc(menu.names[i])}"></label></div><div class="cans" id="cans${i}" style="--c:${COLORS[i]}"></div>`;
-  modal(`<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>Richtig antworten, Münzen sammeln und als Erster ins Ziel kommen.</p>
+  modal(`<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>Raus aus dem Hotel Mama, rauf zum BAföG-Amt: Wer als Erster den Antrag abgibt, gewinnt.</p>
     <div class="modes">${MODES.map(([m, t]) => `<button type="button" data-m="${m}" aria-pressed="${m === menu.mode}">${t}</button>`).join("")}</div>
     ${row(0)}${menu.mode === "local" ? row(1) : ""}
     ${rulesHtml()}
