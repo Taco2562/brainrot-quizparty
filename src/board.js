@@ -1,12 +1,12 @@
 // Board: figures, pets, gate and camera. The landscape itself is built once by tools/scenery.mjs and arrives in scenery.js.
 // The camera, the water and every figure move by CSS transforms only, so the browser shifts finished pictures instead of painting the board again.
-// From back to front: sea, waves, surf, land, objects on it, gate, moving scenery, figures.
+// From back to front: sea, waves, surf, train, land, objects on it, gate, moving scenery, figures.
 const Board = (() => {
   const { points, stalls, petSpots, gate } = LAYOUT;   // field positions etc., filled in by the build
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
-    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => ["waves", "surf"].map(n => `<svg viewBox="-60 -140 1660 980" class="surf" aria-hidden="true" id="${n}${i}"></svg>`).join("")).join("")}</div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
+    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => ["waves", "surf"].map(n => `<svg viewBox="-60 -140 1660 980" class="surf" aria-hidden="true" id="${n}${i}"></svg>`).join("")).join("")}<svg viewBox="-112 -36 224 40" id="train" aria-hidden="true"></svg></div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
   const $ = id => document.getElementById(id), world = $("world"), pieces = $("pieces");
   const r1 = v => Math.round(v * 10) / 10, px = (x, y) => `translate(${r1(x)}px,${r1(y)}px)`;
 
@@ -170,7 +170,7 @@ const Board = (() => {
   return {
     FIGURES, portrait, petArt, petFace, setPets, petSpot: i => petSpots[i], setGate, setFigures, walk,
     isPortrait() { measure(); return isPortrait(); },
-    setScenery({ sea, waves, surf, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); },
+    setScenery({ sea, waves, surf, train, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; $("train").innerHTML = train; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); },
     setPositions(o, w = []) { walkId++; walking = false; halt(); positions = [...o]; setHidden(w); },
     setHidden, highlight,
     // Short text that rises above a figure, e.g. "+3"

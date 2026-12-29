@@ -13,7 +13,7 @@ const hash = s => createHash("sha256").update(s).digest("hex").slice(0, 8);
 const write = (f, s) => { writeFileSync(new URL(f, root), s); console.log(f.padEnd(14), (s.length / 1024).toFixed(1), "KB,", (gzipSync(s).length / 1024).toFixed(1), "KB compressed"); };
 
 const rules = new Function(read("cards.js") + "; return { GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, fieldKind };")();
-const { sea, waves, surf, land, objects, motion, ...layout } = buildScenery(rules);
+const { sea, waves, surf, train, land, objects, motion, ...layout } = buildScenery(rules);
 
 const shrinkSvg = inner => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1500 -1500 4300 3700">${inner}</svg>`;
@@ -21,7 +21,7 @@ const shrinkSvg = inner => {
   const plugins = [{ name: "preset-default", params: { overrides: { cleanupIds: false, mergePaths: false, removeHiddenElems: false, removeUselessDefs: false, collapseGroups: false, moveElemsAttrsToGroup: false, moveGroupAttrsToElems: false } } }];
   return optimize(svg, { multipass: true, floatPrecision: 2, plugins }).data.replace(/^<svg[^>]*>|<\/svg>$/g, "");
 };
-const scenery = `const SCENERY=${JSON.stringify({ sea: shrinkSvg(sea), waves: waves.map(shrinkSvg), surf: surf.map(shrinkSvg), land: shrinkSvg(land), objects: shrinkSvg(objects), motion })};`;
+const scenery = `const SCENERY=${JSON.stringify({ sea: shrinkSvg(sea), waves: waves.map(shrinkSvg), surf: surf.map(shrinkSvg), train: shrinkSvg(train), land: shrinkSvg(land), objects: shrinkSvg(objects), motion })};`;
 if (/<g[^>]*data-x[^>]*transform|<g[^>]*transform[^>]*data-x/.test(scenery)) throw new Error("A plant lost the group around it, it would jump away when it bends");
 const questions = read("questions.js");
 
