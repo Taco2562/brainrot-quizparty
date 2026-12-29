@@ -25,7 +25,7 @@ const scenery = `const SCENERY=${JSON.stringify({ sea: shrinkSvg(sea), waves: wa
 if (/<g[^>]*data-x[^>]*transform|<g[^>]*transform[^>]*data-x/.test(scenery)) throw new Error("A plant lost the group around it, it would jump away when it bends");
 const questions = read("questions.js");
 
-const parts = ["cards", "figures", "board", "relay", "network", "game"].map(f => read(f + ".js")).join("\n");
+const parts = ["cards", "gunther", "figures", "board", "relay", "network", "game"].map(f => read(f + ".js")).join("\n");
 const { code } = await minify(`(()=>{const LAYOUT=${JSON.stringify(layout)};${parts}})()`, { ecma: 2020, compress: { passes: 2 }, mangle: true });
 
 const fill = { style: minifyCss(read("style.css")).css, questions: hash(questions), scenery: hash(scenery), app: code.replaceAll("</script", "<\\/script") };

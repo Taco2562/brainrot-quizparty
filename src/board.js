@@ -41,7 +41,7 @@ const Board = (() => {
   const setFigures = f => {
     figs = f; if (positions.length !== f.length) positions = f.map(() => 0);
     pieces.innerHTML = f.map((n, i) => piece("pawn" + i, `<ellipse cx="8" cy="3" rx="32" ry="11" fill="#1c1408" opacity=".4"/><ellipse rx="29" ry="10" fill="${COLORS[i]}" stroke="#e3b75a" stroke-width="3"/><g transform="translate(0 2)scale(.92)"><g class="body">${FIGURES[n].icon}</g></g>`)).join("")
-      + PET_ART.map((t, n) => piece("pet" + n, `<ellipse cx="6" cy="0" rx="32" ry="7" fill="#1c1408" opacity=".35"/><g class="body">${t.svg}</g><g class="hunger" transform="translate(0 ${n ? 16 : -4})"><path d="M-4-80 2-88H-8Q-20-88-20-100T-8-112H12Q24-112 24-100T12-88H8Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-10 -112)" ${foodIcon(n)}</g></g>`)).join("");
+      + PET_ART.map((t, n) => piece("pet" + n, `<ellipse cx="6" cy="0" rx="${n ? 42 : 32}" ry="${n ? 5 : 7}" fill="#1c1408" opacity=".35"/><g class="body">${n ? `<g transform="scale(.9)">${t.svg}</g>` : t.svg}</g><g class="hunger" transform="translate(0 ${n ? 16 : -4})"><path d="M-4-80 2-88H-8Q-20-88-20-100T-8-112H12Q24-112 24-100T12-88H8Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-10 -112)" ${foodIcon(n)}</g></g>`)).join("");
     setPets(pets);
   };
 
@@ -163,7 +163,7 @@ const Board = (() => {
 
   measure(); setFigures(figs); setCam(target());
   return {
-    FIGURES, portrait, petArt, setPets, petSpot: i => petSpots[i], setGate, setFigures, walk,
+    FIGURES, portrait, petArt, petFace, setPets, petSpot: i => petSpots[i], setGate, setFigures, walk,
     isPortrait() { measure(); return isPortrait(); },
     setScenery({ sea, waves, surf, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); },
     setPositions(o, w = []) { walkId++; closeUp = false; halt(); positions = [...o]; setHidden(w); },
