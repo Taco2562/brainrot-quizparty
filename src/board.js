@@ -6,7 +6,7 @@ const Board = (() => {
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
-    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => `<svg ${WORLD} id="waves${i}"></svg><svg viewBox="-60 -140 1660 980" class="surf" aria-hidden="true" id="surf${i}"></svg>`).join("")}</div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
+    <div id="world"><svg ${WORLD} id="sea"></svg><div id="water">${[0, 1].map(i => ["waves", "surf"].map(n => `<svg viewBox="-60 -140 1660 980" class="surf" aria-hidden="true" id="${n}${i}"></svg>`).join("")).join("")}</div><svg ${WORLD} id="land"></svg><svg ${WORLD} id="objects"></svg><svg ${WORLD}><g id="signs"></g><g transform="${gate.at}"><g id="gate-bars">${gate.bars}</g>${gate.front}</g></svg><svg ${WORLD} id="motion"></svg><div id="pieces"></div></div>`;
   const $ = id => document.getElementById(id), world = $("world"), pieces = $("pieces");
   const r1 = v => Math.round(v * 10) / 10, px = (x, y) => `translate(${r1(x)}px,${r1(y)}px)`;
 

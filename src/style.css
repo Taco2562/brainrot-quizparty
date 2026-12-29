@@ -1,5 +1,5 @@
 @font-face{font-family:Outfit;src:url(outfit.woff2) format("woff2");font-weight:600 900;font-display:swap}
-:root{color-scheme:dark;--ink:#fff6e2;--sand:#332d45;--sea:#55a9b7;--deep:#f4c64e;--panel:#3f3857;--field:#5a5078;--ok:#2f8f58;--bad:#cc4548;--gold:#f4c64e;--dark:#2b2539;--line:#1b1622}
+:root{color-scheme:dark;--ink:#fff6e2;--sand:#332d45;--sea:#d9d3cc;--deep:#f4c64e;--panel:#3f3857;--field:#5a5078;--ok:#2f8f58;--bad:#cc4548;--gold:#f4c64e;--dark:#2b2539;--line:#1b1622}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
