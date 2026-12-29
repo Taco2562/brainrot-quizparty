@@ -21,7 +21,7 @@ const GATE = 48;
 // Whoever is last themselves only slides a little and keeps the coins, so the others can catch up. Nobody slides further back than the last shop.
 const SLOPE_START = SHOPS.at(-1)[0] + 1, SLIDE_FIELDS = 3, SLIDE_COINS = 5, SLIDE_FIELDS_LAST = 1;
 // Speed camera beside this field. Whoever walks past it pays the fine, stopping exactly on the field is free. It only sees figures that walk forwards themselves.
-const SPEED_FIELD = 38, SPEED_FINE = 6;
+const SPEED_FIELD = 38, SPEED_FINE = 5;
 const VODKA_STEPS = 10, VODKA_CHANCE = .1;   // steps, and the chance that the vodka is on offer when somebody visits a shop
 const LOADED_MIN = 4, GAMBLE_MIN = 4, GAMBLE_FACTOR = 3;   // lowest number with the nougat crossong; from which number the gamble pays off, and how much
 // University cards: fields and coins of the rejected application, jumps with maths (the first at once, the others at the start of the next turns), odds and time with the broken website
