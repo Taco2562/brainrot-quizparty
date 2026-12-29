@@ -23,6 +23,7 @@ GitHub Pages serves the root folder of `main`, so a push is live after about a m
 | `src/cards.js` | Fields, cards, events, pets, with prices and odds |
 | `src/figures.js` | Drawings of the meme figures and pets, all invented for this game |
 | `src/toon.js` | Drawing kit for the comic style: outline, shadow edge, eyes, limbs |
+| `src/spots.js` | Symbols and scenes of the special fields (train, wheel, tax office, kitty) |
 | `src/gunther.js` | The bearded dragon, drawn after a real animal |
 | `src/board.js` | Board, camera, zoom, swaying plants and movement |
 | `src/game.js` | Course of the game and user interface |

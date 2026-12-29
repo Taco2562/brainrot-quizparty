@@ -240,3 +240,17 @@ input{display:block;width:100%;height:44px;border:3px solid var(--line);border-r
 .form-foot{display:grid;gap:12px;margin-top:12px}
 /* Phone held sideways: two parts side by side */
 @media(max-height:560px) and (min-width:601px){#form{padding:8px 16px 12px;width:min(680px,calc(100% - 24px))}.form-head{padding-bottom:6px}.form-head h2{font-size:22px}.form-head .form-icon{width:34px;height:40px}.form-parts{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#form fieldset{margin-top:8px;padding-bottom:6px}.form-foot{grid-template-columns:1fr auto;align-items:center;margin-top:10px}}
+/* Special fields: symbol in rules and kitty, scene in the window */
+.spot-icon{width:28px;height:28px;margin-right:8px;vertical-align:middle}
+#pot{display:flex;align-items:center;min-height:44px;padding:0 14px 0 8px;border-radius:22px;background:var(--panel);border:3px solid var(--line);font-weight:800;font-size:19px;color:var(--gold)}#pot .spot-icon{width:32px;height:32px;margin-right:7px}
+.spot{width:min(330px,100%);overflow:hidden;border-radius:14px}.win .spot>svg:not(.ic){width:100%;height:auto;display:block;background:none;border-radius:0}.spot.wheel{width:min(270px,70vw,46vh)}.spot.pot{width:min(210px,34vh)}.spot.train,.spot.late{background:#8fbfd0}.spot.tax{background:#b9665c}
+.spot .after{opacity:0}.spot.done .after,.spot.late .after{opacity:1}.spot.done .before,.spot.late .before{opacity:0}
+.train-in{animation:train-in 1.7s cubic-bezier(.2,.6,.3,1) both}.train-back{animation:train-back 1.7s cubic-bezier(.2,.6,.3,1) both}.train-gone{opacity:0}
+@keyframes train-in{from{transform:translateX(-270px)}}@keyframes train-back{from{transform:translateX(270px)}}
+.tax-eye{transform-origin:130px 74px;animation:tax-eye .5s .25s ease-out both}@keyframes tax-eye{from{transform:scaleY(.06)}}
+.spot .iris{animation:iris 1.3s .7s ease-in-out both}@keyframes iris{25%{transform:translateX(-30px)}65%{transform:translateX(32px)}}
+.done .stamp-in{animation:stamp-in .25s ease-in}@keyframes stamp-in{from{transform:translateY(-40px) scale(1.2);opacity:0}}
+.wheel-turn{animation:wheel 3.2s cubic-bezier(.12,.6,.2,1) both}@keyframes wheel{from{transform:none}to{transform:rotate(var(--turn))}}
+.pig{animation:pig .3s 3 alternate ease-in-out}@keyframes pig{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){.train-in,.train-back,.tax-eye,.spot .iris,.stamp-in,.pig{animation:none!important}.wheel-turn{animation-duration:.01s}}
+@media(max-height:560px) and (min-width:601px){.spot{width:min(220px,40vh)}.spot.train,.spot.tax{width:min(240px,70vh)}.spot.wheel{width:36vh}#pot{min-height:38px}}

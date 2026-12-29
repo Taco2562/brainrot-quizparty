@@ -143,4 +143,40 @@ for (let i = 0; i < 60000; i++) {
   assert.deepEqual([committed.phase, committed.before, positions(committed.players), money(committed.players)], ["slide", [48, 20], [45, 20], [1, 11]]);
   state.players = [player(30), player(20)]; afterWrong(); assert.equal(skipped, 1);
 }
+// ---------- Special fields ----------
+{
+  const { SPECIAL_FIELDS, SPECIALS, RED_FIELDS, GREEN_FIELDS, POT_START, fieldKind, nextStop } = load(read("cards.js"), "SPECIAL_FIELDS", "SPECIALS", "RED_FIELDS", "GREEN_FIELDS", "POT_START", "fieldKind", "nextStop");
+  const fields = Object.values(SPECIAL_FIELDS).flat();
+  assert.equal(new Set(fields).size, fields.length);
+  fields.forEach(f => assert(![...RED_FIELDS, ...GREEN_FIELDS, ...SHOPS.map(l => l[0]), SPEED_FIELD].includes(f) && f < SLOPE_START, `Field ${f} is taken`));
+  const normal = Array.from({ length: GATE }, (_, i) => i + 1).filter(i => fieldKind(i) === "blue").length;
+  assert(normal >= fields.length, "At least half of the blue fields stay normal");
+
+  const run = (kind, name, me, rivals = [player(5, 2)], pot = 5) => { const t = { sp: [me, ...rivals], who: 0, rivals: rivals.map((_, i) => i + 1), victim: 1, pot }, info = SPECIALS[kind].outcomes.find(o => o.name === name).run(t); assert(info); return t; };
+  const [first, second] = SPECIAL_FIELDS.train, last = SPECIAL_FIELDS.train.at(-1);
+  assert.deepEqual([nextStop(first, -1), nextStop(first, 1), nextStop(last, 1)], [undefined, second, undefined]);
+  assert.equal(run("train", "Pünktlich!", player(first)).sp[0].pos, second);
+  assert.equal(run("train", "Falsches Gleis", player(second)).sp[0].pos, first);
+  assert.deepEqual([run("train", "Pünktlich!", player(last, 6)).sp[0].pos, run("train", "Falsches Gleis", player(first, 6)).sp[0].coins], [last, 10]);   // terminus
+  assert(run("train", "+60 MIN", player(first)).sp[0].late);
+  let t = run("tax", "Nachzahlung", player(3, 3)); assert.deepEqual([money(t.sp), t.pot], [[0, 2], 8]);                    // nobody pays more than they have
+  t = run("tax", "Steuerprüfung", player(3, 9)); assert.deepEqual([money(t.sp), t.pot], [[4, 2], 10]);
+  t = run("tax", "Soli für alle", player(3, 9)); assert.deepEqual([money(t.sp), t.pot], [[6, 0], 10]);
+  t = run("tax", "Erstattung", player(3, 9)); assert.deepEqual([money(t.sp), t.pot], [[19, 2], 5]);
+  t = run("wheel", "Platztausch", player(6)); assert.deepEqual(positions(t.sp), [5, 6]);
+  assert.equal(run("wheel", "Eine Karte", player(6)).sp[0].cards.length, 1);
+  assert.equal(run("wheel", "Eine Karte", player(6, 1, [1, 2, 3])).sp[0].coins, 9);
+  t = run("pot", "Kassensturz", player(14, 1), undefined, 17); assert.deepEqual([t.sp[0].coins, t.pot], [18, POT_START]);
+
+  // Whoever is stuck on the platform misses exactly one turn, and nobody passes on food they can no longer use
+  const game = read("game.js"), state = {}; let committed;
+  const [startTurn, settle] = new Function("s", "commit", `${read("cards.js")} let hasLeft = []; const random = n => Math.floor(Math.random() * n), offerCategories = () => [0, 1, 2];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "const diceCount")} ${between(game, "const specialTurn =", "const vodkaMove")}
+    ${between(game, "const startTurn =", "// ---------- Duel on")} return [startTurn, settle];`)(state, z => { committed = z; Object.assign(state, z); });
+  Object.assign(state, { turn: 0, pot: 5, pets: [{ field: 20, who: -1 }, { field: 30, who: -1 }] });
+  startTurn([{ ...player(12), late: true }, player(1)], 0); assert.deepEqual([committed.phase, committed.late, committed.players[0].late], ["skip", true, false]);
+  startTurn(committed.players, 0); assert.equal(committed.phase, "choose");
+  Object.assign(state, { kind: "train", outcome: 0, victim: -1, players: [{ ...player(12), food: [true, false] }, { ...player(1), food: [false, false] }] });
+  settle(); assert.deepEqual([committed.phase, committed.before, positions(committed.players), committed.gains, committed.players[0].food], ["settled", [12, 1], [21, 1], [8, 0], [false, false]]);
+}
 console.log("rules ok");

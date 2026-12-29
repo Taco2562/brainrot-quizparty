@@ -1,6 +1,6 @@
 // Builds the scenery once at build time, so no phone has to compute it: landscape, field positions and pet spots.
 // Returns { points, stalls, petSpots, gate, eyeAt, flashAt, sea, waves, surf, train, land, objects, motion }. Used by tools/build.mjs only.
-export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, SPEED_FIELD, SPEED_FINE, fieldKind }) => {
+export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, SPEED_FIELD, SPEED_FINE, SPOT, fieldKind }) => {
   // Course of the path: from the left island over a bridge to the middle one, over the big bridge and up the hairpins to the student grant office
   const PATH = [[462,86],[395,112],[345,165],[326,235],[298,290],[234,318],[204,370],[232,425],[310,436],[382,447],[425,502],[498,542],[560,490],[553,395],[526,315],[520,240],[555,165],[612,120],[680,114],[746,88],[820,58],[895,88],[950,152],[972,228],[938,300],[860,328],[790,362],[762,440],[790,518],[865,560],[950,578],[1030,592],[1110,597],[1200,602],[1310,594],[1396,540],[1384,466],[1300,438],[1205,430],[1138,376],[1160,312],[1250,292],[1335,286],[1390,232],[1352,174],[1250,160]];
   const LEFT_ISLAND = [[170,340],[215,215],[300,105],[410,35],[530,38],[610,95],[622,190],[592,280],[620,400],[630,510],[560,605],[440,600],[330,540],[215,500]];
@@ -411,6 +411,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
     blue: tile("#3f79c4", 21.5, label("+" + BLUE_COINS)),
     red: tile("#d14b4b", 23.5, label("−" + RED_COINS)),
     green: tile("#3f9a5c", 23.5, `<text y="10" font-size="28" ${FONT}>!</text>`),
+    ...Object.fromEntries(Object.entries(SPOT).map(([kind, { color, symbol }]) => [kind, tile(color, 23.5, symbol)])),
   };
   const gradient = (id, a, b, y1 = 1, x1 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x1}" y2="${y1}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
   const clouds = [[1470, 20, .6], [128, -36, .7], [1120, 40, .55], [700, 730, .7], [900, -420, 1.4], [260, -140, 1.2], [1250, 760, 1.2], [300, 720, 1.1], [760, 1330, 1.5]];
