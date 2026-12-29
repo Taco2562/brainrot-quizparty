@@ -12,7 +12,7 @@ const root = new URL("../", import.meta.url), read = f => readFileSync(new URL("
 const hash = s => createHash("sha256").update(s).digest("hex").slice(0, 8);
 const write = (f, s) => { writeFileSync(new URL(f, root), s); console.log(f.padEnd(14), (s.length / 1024).toFixed(1), "KB,", (gzipSync(s).length / 1024).toFixed(1), "KB compressed"); };
 
-const rules = new Function(read("cards.js") + "; return { GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, fieldKind };")();
+const rules = new Function(read("cards.js") + "; return { GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, SPEED_FIELD, SPEED_FINE, fieldKind };")();
 const { sea, waves, surf, train, land, objects, motion, ...layout } = buildScenery(rules);
 
 const shrinkSvg = inner => {

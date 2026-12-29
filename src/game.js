@@ -41,7 +41,7 @@ const category = k => k === CATEGORIES.length ? BARRIER : CATEGORIES[k];
 const offerCategories = () => shuffle(CATEGORIES.map((_, i) => i)).slice(0, 3);
 // Two different fields some distance apart, each with a shop that comes before it
 const placePets = () => {
-  const fields = shuffle(Array.from({ length: PET_TO - PET_FROM + 1 }, (_, i) => PET_FROM + i).filter(i => Board.petSpot(i) && !SHOPS.some(l => l[0] === i)));
+  const fields = shuffle(Array.from({ length: PET_TO - PET_FROM + 1 }, (_, i) => PET_FROM + i).filter(i => Board.petSpot(i) && i !== SPEED_FIELD && !SHOPS.some(l => l[0] === i)));
   const a = fields[0], b = fields.find(f => Math.abs(f - a) > 2 && Math.hypot(Board.petSpot(f)[0] - Board.petSpot(a)[0], Board.petSpot(f)[1] - Board.petSpot(a)[1]) > 90);
   return [a, b].map(field => { const shopsBefore = SHOPS.map(l => l[0]).filter(l => l < field); return { field, shop: shopsBefore[random(shopsBefore.length)], who: -1 }; });
 };
@@ -74,6 +74,7 @@ const validate = z => {
     if (z.phase === "slide" && !(isInt(z.slide?.fields, SLIDE_FIELDS) && isInt(z.slide.coins, SLIDE_COINS) && (z.slide.to === -1 || isInt(z.slide.to, number - 1)))) return null;
     if (z.phase === "result" && !Number.isInteger(z.guess)) return null;
     if ((["ready-to-roll", "roll", "move", "shop", "pet", "fed"].includes(z.phase) || (z.phase === "play-card" && z.move)) && !(z.move && isInt(z.move.who, number - 1) && isInt(z.move.rest, GOAL) && ["question", "duel", "card", "gate"].includes(z.move.kind))) return null;
+    if (z.move?.flashed && !isInt(z.move.fine, SPEED_FINE)) return null;
     if (z.phase === "roll" && !(Array.isArray(z.dice) && [1, 2].includes(z.dice.length) && z.dice.every(d => isInt(d, 6) && d > 0) && typeof z.info === "string")) return null;
     if (["ready-to-roll", "roll"].includes(z.phase) && z.move.kind === "duel" && !isInt(z.ev, EVENTS.length - 1)) return null;
     if (z.phase === "question" && !(Array.isArray(z.removed) && z.removed.every(i => isInt(i, 3)))) return null;
@@ -163,7 +164,9 @@ const advance = (sp, who, n, kind, bump = false) => {
     if (s.pets[1].who === who && from <= rival.pos && (crash || p.pos > rival.pos)) loot += steal(rival, p, GUNTHER_LOOT);   // Gunther steals when overtaking
     if (crash) { rival.pos = Math.max(0, rival.pos - 2); bumped.push(i); }
   }
-  return { who, kind, rest: target - p.pos, stopped: stop !== undefined, bump, bumped, loot };
+  const flashed = from < SPEED_FIELD && p.pos > SPEED_FIELD, fine = flashed ? Math.min(SPEED_FINE, p.coins) : 0;
+  p.coins -= fine;
+  return { who, kind, rest: target - p.pos, stopped: stop !== undefined, bump, bumped, loot, flashed, fine };
 };
 const diceCount = z => z.move.kind === "question" && z.buff.two ? 2 : 1;
 const rollDie = () => {
@@ -451,7 +454,7 @@ const show = async (z, g) => {
   const me = isMe(z), name = esc(z.players[["roll", "move"].includes(z.phase) ? z.move.who : actor(z)].name), moving = ["slide", "roll", "move", "duel-end", "play-card"].includes(z.phase), before = moving ? z.before : z.players.map(p => p.pos);
   const bot = session.mode === "bot" && !me, standIn = session.mode === "online" && !me && controls(z), later = (f, ms) => { turnTimer = setTimeout(() => g === generation && s === z && f(), ms); };
   const moveAll = async () => {   // move figures from the old to the new position
-    for (const i of z.players.map((_, i) => i).sort((a, b) => (b === z.move?.who) - (a === z.move?.who) || a - b)) if (z.before[i] !== z.players[i].pos) { Board.setFocus(i); Board.highlight(i); await pause(450); if (g !== generation) return; await Board.walk(i, z.players[i].pos, () => beep(700)); if (g !== generation) return; }
+    for (const i of z.players.map((_, i) => i).sort((a, b) => (b === z.move?.who) - (a === z.move?.who) || a - b)) if (z.before[i] !== z.players[i].pos) { Board.setFocus(i); Board.highlight(i); await pause(450); if (g !== generation) return; const caught = i === z.move?.who && z.move.flashed; await Board.walk(i, z.players[i].pos, () => beep(700)); if (g !== generation) return; if (caught) { Board.flash(); beep(1568, 1568, 392); Board.shout(i, z.move.fine ? `Geblitzt! −${z.move.fine}` : "Geblitzt!", "#a8242f"); $("dock").innerHTML = `<p class="big">Zu schnell am Blitzer: ${name} ${z.move.fine ? `zahlt ${z.move.fine} ${z.move.fine === 1 ? "Münze" : "Münzen"} Bußgeld` : "hat keine Münzen fürs Bußgeld"}</p>`; hud(z); await pause(1500); if (g !== generation) return; } }
     if (z.move?.loot && ["roll", "move", "play-card"].includes(z.phase)) { Board.shout(z.move.who, `${PETS[1].who} klaut ${z.move.loot}`, "#8a5c17"); beep(523, 392, 784); await pause(900); if (g !== generation) return; }
     if (z.move?.bumped?.length && ["roll", "move"].includes(z.phase)) { z.move.bumped.forEach(i => z.players[i] && Board.shout(i, "Rums! −2", "#a8242f")); beep(300, 180); await pause(900); if (g !== generation) return; }
     hud(z);
@@ -460,10 +463,11 @@ const show = async (z, g) => {
   Board.setPositions(before, z.players.map((p, i) => p.out || !!hasLeft[i])); Board.setPets(z.pets.map((b, i) => ({ ...b, gone: foodOwner(z, i) >= 0 }))); Board.setGate(z.move?.kind === "gate" || z.phase === "end");
   hud(z, before);
   const risk = ["choose", "question"].includes(z.phase) && !z.buff.chance && slideFor(z.players, z.turn), warning = risk ? `<p class="slope">Rutschpartie: Falsch heißt ${risk.fields} ${risk.fields === 1 ? "Feld" : "Felder"} zurück${risk.coins ? ` und ${risk.coins} ${risk.coins === 1 ? "Münze" : "Münzen"} an ${esc(z.players[risk.to].name)}` : ""}</p>` : "";
+  const ahead = SPEED_FIELD - z.players[z.turn].pos, camera = ["choose", "question"].includes(z.phase) && ahead > 0 && ahead <= 6 ? `<p class="slope">Blitzer in ${ahead} ${ahead === 1 ? "Feld" : "Feldern"}: Vorbeilaufen kostet ${SPEED_FINE} Münzen, genau dort landen nichts</p>` : "";
   if (z.phase === "choose") {
     const atGate = z.players[z.turn].pos >= GATE;
     modal(""); Board.setFocus(z.turn);
-    $("dock").innerHTML = `<p class="big">${session.mode === "local" || !me ? atGate ? `${name} steht vor der Barriere. Richtig heißt Sieg!` : `${name} wählt eine Kategorie` : atGate ? "Du stehst vor der Barriere. Richtig heißt Sieg!" : "Wähle deine Kategorie"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: gleich nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}<div class="cats ${atGate ? "single" : ""}">${atGate ? `<button type="button" class="cat" data-k="${CATEGORIES.length}" style="--k:${BARRIER.color}" ${me ? "" : "disabled"}>${iconSvg("M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3")}<span>Schwere Frage beantworten</span></button>` : z.offer.map(k => `<button type="button" class="cat" data-k="${k}" style="--k:${CATEGORIES[k].color}" ${me ? "" : "disabled"}>${icon(CATEGORIES[k])}<span>${esc(CATEGORIES[k].name)}</span></button>`).join("")}</div>${z.players[z.turn].cards.length && !z.used ? `<div class="hand"><span>Karte vorher einsetzen:</span>${z.players[z.turn].cards.map((k, i) => `<button type="button" data-h="${i}" style="--k:${CARDS[k].color}" ${me ? "" : "disabled"}>${iconSvg(CARDS[k].icon)}${CARDS[k].name}</button>`).join("")}</div>` : ""}`;
+    $("dock").innerHTML = `<p class="big">${session.mode === "local" || !me ? atGate ? `${name} steht vor der Barriere. Richtig heißt Sieg!` : `${name} wählt eine Kategorie` : atGate ? "Du stehst vor der Barriere. Richtig heißt Sieg!" : "Wähle deine Kategorie"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: gleich nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}${camera}<div class="cats ${atGate ? "single" : ""}">${atGate ? `<button type="button" class="cat" data-k="${CATEGORIES.length}" style="--k:${BARRIER.color}" ${me ? "" : "disabled"}>${iconSvg("M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3")}<span>Schwere Frage beantworten</span></button>` : z.offer.map(k => `<button type="button" class="cat" data-k="${k}" style="--k:${CATEGORIES[k].color}" ${me ? "" : "disabled"}>${icon(CATEGORIES[k])}<span>${esc(CATEGORIES[k].name)}</span></button>`).join("")}</div>${z.players[z.turn].cards.length && !z.used ? `<div class="hand"><span>Karte vorher einsetzen:</span>${z.players[z.turn].cards.map((k, i) => `<button type="button" data-h="${i}" style="--k:${CARDS[k].color}" ${me ? "" : "disabled"}>${iconSvg(CARDS[k].icon)}${CARDS[k].name}</button>`).join("")}</div>` : ""}`;
     $("dock").querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
       if (!me || s !== z) return;
       const k = CARDS[z.players[z.turn].cards[+b.dataset.h]], works = usable(z, +b.dataset.h), choices = k.whom ? victimsFor(z, CARDS.indexOf(k)) : [];
@@ -475,7 +479,7 @@ const show = async (z, g) => {
     if (bot) later(() => cards.length && !z.used && Math.random() < .7 ? playCard(cards[0]) : choose(atGate ? CATEGORIES.length : z.offer[random(3)]), 1500);
     if (standIn) { $("dock").querySelector(".big").innerHTML = `${name} ist nicht da, der Zug wird übersprungen`; later(nextTurn, 2000); }
   } else if (z.phase === "question") {
-    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}`;
+    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}${camera}`;
     const seconds = z.buff.slow ? SLOW_TIME : ANSWER_TIME, m = modal(questionHtml(z));
     $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: seconds * 1000, fill: "forwards" });
     m.querySelectorAll("[data-a]").forEach(b => b.onclick = () => me && s === z && answer(+b.dataset.a));
@@ -529,7 +533,7 @@ const show = async (z, g) => {
   } else if (z.phase === "field") {
     const n = Math.abs(z.delta), red = z.kind === "red";
     modal(""); Board.setFocus(z.turn); Board.shout(z.turn, (red ? "−" : "+") + n, red ? "#a8242f" : "#1f5fae"); red ? beep(330, 247) : beep(988, 1319);
-    $("dock").innerHTML = `<p class="big">${red ? (n ? `Rotes Feld: ${name} verliert ${n} Münzen` : `Rotes Feld, aber ${name} hat keine Münzen`) : `Blaues Feld: ${name} bekommt ${n} Münzen`}</p>`;
+    $("dock").innerHTML = `<p class="big">${red ? (n ? `Rotes Feld: ${name} verliert ${n} Münzen` : `Rotes Feld, aber ${name} hat keine Münzen`) : `${z.players[z.turn].pos === SPEED_FIELD ? "Genau am Blitzer gehalten, kein Bußgeld" : "Blaues Feld"}: ${name} bekommt ${n} Münzen`}</p>`;
     await pause(1500); if (g === generation && controls(z) && s === z) afterField();
   } else if (z.phase === "shop") {
     const p = z.players[z.move.who], full = p.cards.length >= MAX_CARDS, broke = !z.foods.some(b => PETS[b].food.price <= p.coins) && !full && z.goods.every(k => CARDS[k].price > p.coins);
@@ -666,6 +670,7 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li>Wähle eine Kategorie. Bei einer richtigen Antwort wird gewürfelt und du läufst so viele Felder vor. Bei einer falschen bleibst du stehen. Ob der Würfel von selbst rollt oder du ihn antippst, stellst du im Menü ein.</li>
       <li><i style="background:#3f79c4">+${BLUE_COINS}</i>Blau: Du bekommst ${BLUE_COINS} Münzen, immer bevor dort etwas anderes passiert.</li>
       <li><i style="background:#d14b4b">−${RED_COINS}</i>Rot: Du verlierst ${RED_COINS} Münzen.</li>
+      <li><i style="background:#f4c64e;color:#2b2230">−${SPEED_FINE}</i>Blitzer: Er steht an dem gelb umrandeten Feld ${GOAL - SPEED_FIELD} Felder vor dem Ziel. Läufst du daran vorbei, zahlst du ${SPEED_FINE} Münzen Bußgeld, egal ob mit Würfel oder Karte. Landest du genau darauf, zahlst du nichts. Wer weniger hat, zahlt alles. Zurückgeworfen werden und Plätze tauschen kostet nichts.</li>
       <li><i style="background:#3f9a5c">!</i>Grün: Ereigniskarte. Alle bekommen dieselbe Frage, die schnellste richtige Antwort gewinnt.</li>
       <li><i style="background:#7d3f98">S</i>Spätis am Wegrand: Läufst du vorbei, kannst du mit deinen Münzen eine Karte kaufen und sie später einsetzen.</li>
       <li>Schätzfragen: Jede ${ESTIMATE_EVERY}. Frage schätzen alle eine Zahl. Wer am nächsten dran ist, gewinnt. Bei Gleichstand zählt die schnellere Antwort.</li>

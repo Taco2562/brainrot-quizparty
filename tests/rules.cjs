@@ -1,6 +1,6 @@
 // Checks cards, events and walking
 const assert = require("node:assert"), { read, load, between } = require("./load.cjs");
-const { CARDS, EVENTS, GOAL, GATE, SHOPS, GUNTHER_LOOT, SLOPE_START, steal } = load(read("cards.js"), "CARDS", "EVENTS", "GOAL", "GATE", "SHOPS", "GUNTHER_LOOT", "SLOPE_START", "steal");
+const { CARDS, EVENTS, GOAL, GATE, SHOPS, GUNTHER_LOOT, SLOPE_START, SPEED_FIELD, SPEED_FINE, steal } = load(read("cards.js"), "CARDS", "EVENTS", "GOAL", "GATE", "SHOPS", "GUNTHER_LOOT", "SLOPE_START", "SPEED_FIELD", "SPEED_FINE", "steal");
 
 const player = (pos = 10, coins = 6, cards = []) => ({ name: "x", pos, coins, cards: [...cards], slowed: false });
 const card = name => CARDS.find(c => c.name === name), event = name => EVENTS.find(e => e.name === name);
@@ -73,8 +73,8 @@ for (let i = 0; i < 60000; i++) {
 // ---------- Walking: shops, pets, bumping, barrier ----------
 {
   const game = read("game.js"), state = { pets: [{ field: 20, who: 0 }, { field: 30, who: 1 }] };
-  const advance = new Function("SHOPS", "GOAL", "GATE", "steal", "GUNTHER_LOOT", "s", `let hasLeft = [];
-    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "\n};")}\n}; return advance;`)(SHOPS, GOAL, GATE, steal, GUNTHER_LOOT, state);
+  const advance = new Function("SHOPS", "GOAL", "GATE", "steal", "GUNTHER_LOOT", "SPEED_FIELD", "SPEED_FINE", "s", `let hasLeft = [];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "\n};")}\n}; return advance;`)(SHOPS, GOAL, GATE, steal, GUNTHER_LOOT, SPEED_FIELD, SPEED_FINE, state);
 
   let players = [player(5), player(8)], walk = advance(players, 0, 6, "question", true);
   assert.deepEqual([players[0].pos, walk.rest, walk.stopped, walk.bumped.length], [7, 4, true, 0]);       // stops at the shop
@@ -90,6 +90,20 @@ for (let i = 0; i < 60000; i++) {
   state.pets = [{ field: 20, who: -1 }, { field: 30, who: 0 }];
   players = [player(25, 0), player(26, 2), player(27, 9), player(28, 9)]; walk = advance(players, 0, 3, "question", true);
   assert.deepEqual([positions(players), walk.bumped, walk.loot], [[28, 24, 25, 26], [1, 2, 3], 8]);
+}
+
+// ---------- Speed camera ----------
+{
+  const game = read("game.js"), state = { pets: [{ field: 20, who: 0 }, { field: 30, who: 0 }] };
+  const advance = new Function("s", `${read("cards.js")} let hasLeft = [];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "const diceCount")} return advance;`)(state);
+  const pass = (from, steps, coins, kind = "question") => { const players = [player(from, coins), player(1)], walk = advance(players, 0, steps, kind); return [walk.flashed, walk.fine, players[0].coins]; };
+  assert(!SHOPS.some(l => l[0] === SPEED_FIELD) && SPEED_FIELD < GATE);
+  assert.deepEqual(pass(SPEED_FIELD - 2, 3, 20), [true, SPEED_FINE, 20 - SPEED_FINE]);
+  assert.deepEqual(pass(SPEED_FIELD - 2, 5, 20, "card"), [true, SPEED_FINE, 20 - SPEED_FINE]);              // cards count as well, also when a shop ends the walk
+  assert.deepEqual(pass(SPEED_FIELD - 2, 2, 20), [false, 0, 20]);                                          // exactly on the field
+  assert.deepEqual(pass(SPEED_FIELD, 3, 20), [false, 0, 20]);                                              // and free when leaving it
+  assert.deepEqual(pass(SPEED_FIELD - 1, 2, 2), [true, 2, 0]);                                             // nobody pays more than they have
 }
 
 // ---------- Dice cards ----------

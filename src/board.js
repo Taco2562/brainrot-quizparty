@@ -2,7 +2,7 @@
 // The camera, the water and every figure move by CSS transforms only, so the browser shifts finished pictures instead of painting the board again.
 // From back to front: sea, waves, surf, train, land, objects on it, gate, moving scenery, figures.
 const Board = (() => {
-  const { points, stalls, petSpots, gate } = LAYOUT;   // field positions etc., filled in by the build
+  const { points, stalls, petSpots, gate, flashAt } = LAYOUT;   // field positions etc., filled in by the build
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
@@ -179,6 +179,13 @@ const Board = (() => {
       t.className = "shout"; t.style.cssText = `left:${x}px;top:${y - 80}px;color:${color}`; t.textContent = text; pieces.after(t);
       if (!reducedMotion.matches) t.animate([{ transform: "translate(-50%,24px)", opacity: 0 }, { transform: "translate(-50%,0)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-26px)", opacity: 0 }], 1500);
       setTimeout(() => t.remove(), 1450);
+    },
+    // The speed camera goes off
+    flash() {
+      const t = document.createElement("div");
+      t.className = "flash"; t.style.cssText = `left:${flashAt[0]}px;top:${flashAt[1]}px`; pieces.after(t);
+      if (!reducedMotion.matches) t.animate([{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: .15 }, { transform: "scale(1.15)", opacity: 0 }], 650);
+      setTimeout(() => t.remove(), 600);
     },
     setFocus(i) { focus = i; figs.forEach((_, k) => $("pawn" + k).classList.toggle("on", k === i)); panCamera(); },
     setActive(a) { active = a; mapView = false; panCamera(); },
