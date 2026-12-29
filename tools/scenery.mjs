@@ -157,15 +157,14 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
   // Tower blocks: base point in the middle of the front edge. look = [front, side, windows], sign = lettering on the roof
   const LOOKS = { sand: "#ecd39a", brick: "#e5a58c", blue: "#8fb4c4", glass: "#8ccac8", slate: "#9aa3c4", cream: "#f3e4c4", rose: "#e0a8b8", ash: "#8d7a80" };
   const boxes = [], keepsClear = (name, item, [a, b, c, d]) => { boxes.push([name, item.x + a * item.k, item.y + b * item.k, item.x + c * item.k, item.y + d * item.k]); return item; };
-  const tower = (x, y, w, h, look, { sign = "", top = "flat", face = false } = {}) => {
-    const front = LOOKS[look], l = -w / 2, e = w / 2, cols = w > 38 ? 4 : w > 29 ? 3 : 2, step = (w - 5) / cols, first = -h + 6 + (face ? 24 : 0), rows = Math.floor((h - 18 - (face ? 24 : 0)) / 11);
+  const tower = (x, y, w, h, look, { sign = "", top = "flat" } = {}) => {
+    const front = LOOKS[look], l = -w / 2, e = w / 2, cols = w > 38 ? 4 : w > 29 ? 3 : 2, step = (w - 5) / cols, first = -h + 6, rows = Math.floor((h - 18) / 11);
     const pane = lit => Array.from({ length: rows * cols }, (_, i) => ((i * 5 + Math.floor(i / cols) * 3 + x) % 7 < 2) === lit ? `M${r1(l + 4 + (i % cols) * step)} ${first + Math.floor(i / cols) * 11}h${r1(step - 3)}v6.5h${r1(3 - step)}Z` : "").join("");
     const block = (a, b, y1, y2) => `<path d="M${r1(a)} ${y1}L${r1(a + 1)} ${y2}H${r1(b - .5)}L${r1(b)} ${y1}Z" fill="${front}"/><path d="M${r1(b - (b - a) * .17)} ${y1}V${y2}H${r1(b - .5)}L${r1(b)} ${y1}Z" fill="#2a1430" opacity=".18"/>`;
     const roof = { flat: block(l + 5, l + 14, -h, -h - 7), step: block(l + 5, e - 5, -h, -h - 14), mast: `${block(l + 8, e - 8, -h, -h - 7)}<path d="M0 ${-h - 7}V${-h - 27}" stroke="#d25245" stroke-width="1.6"/><circle class="b-glow" cy="${-h - 28}" r="2.8" fill="#ff7a66"/>` }[top];
     const width = Math.max(w + 6, sign.length * 7.4 + 10);
     const high = h + ({ flat: 7, step: 14, mast: 30 }[top]) + (sign ? 12 : 0);
     return keepsClear("tower " + (sign || look), place(x, y, 1, `${shadow(w * .68, 6, w * .2)}${roof}<path d="M0 ${-h}H${e - 4}" stroke="${INK}" stroke-width="1.6"/>${block(l, e, 1, -h)}<path d="${pane(false)}" fill="#54758c" stroke="${INK}" stroke-width="1"/><path d="${pane(true)}" fill="#fbe08c" stroke="${INK}" stroke-width="1"/><path d="M-4 1V-9H4V1Z" fill="#5b4150" stroke="${INK}" stroke-width="1"/>
-      ${face ? `<circle cx="-7" cy="${-h + 13}" r="6" fill="#fffdf4" stroke="${INK}" stroke-width="1.6"/><circle cx="6" cy="${-h + 12.5}" r="6" fill="#fffdf4" stroke="${INK}" stroke-width="1.6"/><circle cx="-5.5" cy="${-h + 14}" r="2" fill="${INK}"/><circle cx="7.5" cy="${-h + 13.5}" r="2" fill="${INK}"/><path d="M-8 ${-h + 24}Q0 ${-h + 28} 9 ${-h + 22}" stroke="${INK}" stroke-width="2.2" fill="none" stroke-linecap="round"/>` : ""}
       ${sign ? `<rect x="${-width / 2}" y="${-h - 13}" width="${width}" height="15" rx="3" fill="#26313a"/><text y="${-h - 1.8}" font-size="10.5" font-weight="900" font-family="Outfit,Segoe UI,sans-serif" text-anchor="middle" fill="#f6dc93">${sign}</text>` : ""}`), [-Math.max(w, sign ? width : 0) / 2, -high, Math.max(w, sign ? width : 0) / 2, 2]);
   };
   // The well-known references: large, and never in front of a field
@@ -214,6 +213,16 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
       <path d="M-56 0V-5H56V0Z" fill="#fbf0d6" ${edge(1.3)}/><path d="M-62 5V0H62V5Z" fill="#fbf0d6" ${edge(1.3)}/><path d="M-68 10V5H68V10Z" fill="#fbf0d6" ${edge(1.3)}/><path d="M-10 10-8-5H8L10 10Z" fill="#d2574b" ${edge(1.3)}/>
       <path d="M-62-146H62V-119H-62Z" fill="#3c3550" stroke="#f4c64e" stroke-width="2.4"/><text y="-125.5" font-size="20.5" font-weight="900" font-family="Outfit,Segoe UI,sans-serif" text-anchor="middle" fill="#ffe08a">BAföG-Amt</text><text x="15" y="-219.5" font-size="10" font-weight="900" font-family="Outfit,Segoe UI,sans-serif" text-anchor="middle" fill="${INK}">ZIEL</text>`.replace(/(\.\d)00(?=\D)/g, "$1"));
   };
+  // Tax office: a black glass giant with flowing ribs that watches everybody through the opening in its crooked top
+  const taxOffice = (x, y) => keepsClear("tax office", place(x, y, 1, `${shadow(58, 8, 14)}<path d="M-40 1V-90Q-40-108-31-118-24-126-23-140-20-163-3-163 12-162 20-150 28-137 32-124 42-106 42-86V1Z" fill="#2f3750"/>
+    <path d="M14 1V-92Q13-112 4-124L-2-134Q14-134 22-146 28-136 32-124 42-106 42-86V1Z" fill="#232a3e" opacity=".99"/>
+    <path d="M-40 1V-88Q-39-106-26-108H-15Q-4-107-4-92V1Z" fill="#39435e" opacity=".99"/><path d="M-40 1V-88Q-39-104-28-106-33-100-33-88V1Z" fill="#4b5777" opacity=".99"/>
+    ${["M-26-108H-15Q-4-107-4-92V1", "M-20-122Q3-122 4-96V1", "M-8-130Q12-122 13-92V1", "M4-134Q22-120 23-92V1", "M14-138Q32-118 33-88V1"].map(d => `<path d="${d}" stroke="${INK}" stroke-width="1.7" fill="none" opacity=".99"/>`).join("")}
+    ${["M1.5-92V-34", "M8.5-104Q10-98 10-90V-34", "M19-100Q20-94 20-88V-34", "M29-98Q30-92 30-86V-34"].map(d => `<path d="${d}" stroke="#8fa2c4" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".9"/>`).join("")}
+    <path d="M-27-94V-86M-19-94V-86M-11-94V-86M-27-76V-68M-11-76V-68M-19-58V-50M-27-58V-50M-19-40V-36M-11-40V-36" stroke="#ff6a4d" stroke-width="3" opacity=".99"/><path d="M-19-76V-68M-11-58V-50M-27-40V-36" stroke="#232a3d" stroke-width="3" opacity=".99"/>
+    <path d="M-18-139Q-5-156 15-146 8-130-6-131-14-132-18-139Z" fill="#1d1622" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-14.5-139Q-4-151 11-144.5 5-133-5-134-11-135-14.5-139Z" fill="#ffcf4a" opacity=".99"/><circle cx="-1" cy="-141" r="5.6" fill="#f0502f" opacity=".99"/><path d="M-1-147Q2-141-1-135-4-141-1-147Z" fill="#1d1622" opacity=".99"/><path d="M-20-141Q-5-158 17-147" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round" opacity=".99"/>
+    <path d="M-11 1V-9Q-11-15 0-15 11-15 11-9V1Z" fill="#8c1a24" stroke="${INK}" stroke-width="1.6"/><path d="M-10-12.5-7-6-3.5-14 0-6 3.5-14 7-6 10-12.5Q7-15 0-15-7-15-10-12.5Z" fill="#fffdf4" opacity=".99"/><path d="M-10 1-7-4-3.5 1 0-4 3.5 1 7-4 10 1Z" fill="#fffdf4" opacity=".99"/>
+    <path d="M-37-32H39V-18H-37Z" fill="#1d1622" stroke="${INK}" stroke-width="1.6"/><text x="1" y="-21.2" font-size="10.5" font-weight="900" font-family="Outfit,Segoe UI,sans-serif" text-anchor="middle" fill="#ff8a6a">FINANZAMT</text>`), [-42, -165, 44, 2]);
   const TREES = {
     fir: [[1120, 470, .6], [1440, 330, .6], [1428, 196, .6]],
     spruce: [[1106, 302, .6], [1455, 420, .65], [1425, 345, .5]],
@@ -226,8 +235,8 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
   const DECORATION = [...Object.entries(TREES).flatMap(([n, l]) => l.map(p => ({ fir, spruce, leafy, oak, autumn, bush, stone })[n](...p))),
     // Left island: skyline along the coast, downtown inside the loop, delivery yard, petrol station and beach
     tower(226, 268, 34, 74, "cream"), tower(258, 226, 36, 104, "blue", { top: "step" }), tower(292, 176, 36, 122, "brick"), tower(322, 122, 34, 96, "glass", { top: "mast" }), tower(362, 78, 34, 62, "sand"), tower(412, 60, 44, 48, "rose", { sign: "HOTEL MAMA" }), tower(548, 84, 34, 74, "slate", { top: "step" }), tower(604, 496, 28, 72, "sand"),
-    tower(400, 206, 30, 58, "sand"), tower(436, 202, 34, 76, "slate"), tower(474, 208, 32, 66, "brick", { top: "step" }),
-    tower(378, 300, 34, 80, "blue"), tower(424, 304, 44, 124, "cream", { sign: "FINANZAMT", face: true }), tower(470, 300, 34, 88, "glass", { top: "mast" }),
+    tower(386, 214, 28, 44, "sand"), tower(479, 212, 30, 66, "brick", { top: "step" }),
+    tower(369, 299, 27, 56, "blue"), taxOffice(424, 304), tower(480, 299, 27, 60, "glass", { top: "mast" }),
     shisha(294, 403, .95), { y: 404, svg: puffs(337, 352, .5) }, kebab(392, 404, .96), beerGarden(480, 386, .92), energyTruck(478, 464, 1.08), croissants(306, 480, .95), house2(516, 392, .5),
     petrol(352, 538, .9), scooterMint(604, 540, .86), scooterOrange(586, 580, .86), pigeons(388, 588, .9), signpost(520, 100, .9), flag(498, 66, .9),
     carRed(352, 316, .8), taxi(492, 322, .8), carBlue(455, 226, .75), estate(480, 499, .9), signal(560, 300, .8),
