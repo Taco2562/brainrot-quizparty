@@ -419,7 +419,10 @@ const showDuel = z => {
 // ---------- Display ----------
 let toastTimer;
 const toast = t => { $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600); };
+// Whom the tax office keeps an eye on: the richest player. Among equals whoever's turn it is, otherwise the first one.
+const richest = z => { const all = activePlayers(z.players), most = Math.max(...all.map(i => z.players[i].coins)), rich = all.filter(i => z.players[i].coins === most); return rich.includes(z.turn) ? z.turn : rich[0] ?? -1; };
 const hud = (z, before) => {
+  Board.watch(richest(z));
   $("hud").classList.toggle("crowd", isCrowd(z));
   const current = ["roll", "move"].includes(z.phase) ? z.move.who : actor(z);   // after a duel somebody else may walk than the player whose turn it is
   $("hud").innerHTML = z.players.map((p, i) => { if (p.out || hasLeft[i]) return ""; const rest = GOAL - (before ? before[i] : p.pos); return `<div class="pl ${current === i && z.phase !== "end" ? "on" : ""} ${awaySince[i] ? "away" : ""}" style="--c:${COLORS[i]}">${Board.portrait(p.fig, i)}<div><b>${esc(p.name)}</b><span>${COIN}<strong>${p.coins}</strong> ${awaySince[i] ? `<span class="offline">offline</span>` : rest ? `noch ${rest}<span class="long"> Felder</span>` : "im Ziel"}</span>${p.cards.length || p.slowed || p.leaps || p.website || p.shield || p.food.some(Boolean) || z.pets.some(b => b.who === i) ? `<div class="minis">${PETS.map((b, n) => (z.pets[n].who === i ? `<i class="pet" title="${b.who} folgt ${esc(p.name)}">${Board.petFace[n]}</i>` : "") + (p.food[n] ? `<i style="--k:${b.food.color}" title="${b.food.name}">${iconSvg(b.food.icon)}</i>` : "")).join("")}${p.cards.map(k => `<i style="--k:${CARDS[k].color}" title="${CARDS[k].name}">${iconSvg(CARDS[k].icon)}</i>`).join("")}${p.slowed ? "<em>klebt fest</em>" : ""}${p.leaps ? `<em>Mathe ×${p.leaps}</em>` : ""}${p.website ? "<em>lädt …</em>" : ""}${p.shield ? "<em>Matcha</em>" : ""}</div>` : ""}</div></div>`; }).join("");
@@ -624,7 +627,7 @@ const toMenu = () => {
   if (Net) { if (session?.mode === "online") Net.leave(); else Net.abandon(); setAddress(null); }
   hasLeft = []; awaySince = []; answers = [];
   generation++; running = false; pending = null; clearTimeout(turnTimer); stopDuel(); s = null; session = null; writeStore(sessionStorage, "qp-game", null);
-  Board.setActive(false); Board.setPets([]); Board.setPositions([0, 0]);
+  Board.setActive(false); Board.watch(-1); Board.setPets([]); Board.setPositions([0, 0]);
   $("hud").hidden = $("dock").hidden = $("btn-menu").hidden = $("btn-map").hidden = true;
   showMenu();
 };

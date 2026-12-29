@@ -2,7 +2,7 @@
 // The camera, the water and every figure move by CSS transforms only, so the browser shifts finished pictures instead of painting the board again.
 // From back to front: sea, waves, surf, train, land, objects on it, gate, moving scenery, figures.
 const Board = (() => {
-  const { points, stalls, petSpots, gate, flashAt } = LAYOUT;   // field positions etc., filled in by the build
+  const { points, stalls, petSpots, gate, eyeAt, flashAt } = LAYOUT;   // field positions etc., filled in by the build
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
@@ -80,11 +80,18 @@ const Board = (() => {
   let ringTimer;
   const highlight = i => { clearTimeout(ringTimer); figs.forEach((_, k) => $("pawn" + k)?.classList.toggle("walking", k === i)); };
 
+  // The eye of the tax office looks at one figure, -1 = straight ahead
+  let watched = -1;
+  const gaze = (at = positions[watched] === undefined ? eyeAt : spot(positions[watched])) => {
+    const dx = at[0] - eyeAt[0], dy = at[1] - 40 - eyeAt[1], far = Math.hypot(dx, dy) || 1, k = Math.min(1, far / 90);
+    if ($("iris")) $("iris").style.transform = watched < 0 ? "" : `translate(${(dx / far * k * 7).toFixed(1)}px,${(dy / far * k * 3).toFixed(1)}px)`;
+  };
+
   // The whole walk is worked out in advance and handed to the browser as one animation
   const walk = (i, to, tick) => new Promise(done => {
     const id = ++walkId, from = positions[i], duration = Math.min(2400, 330 * Math.abs(to - from));
     let c = cam;
-    const arrive = () => { halt(); positions[i] = to; draw(); setCam(c); walking = false; panCamera(); ringTimer = setTimeout(() => highlight(-1), reducedMotion.matches ? 1500 : 700); };
+    const arrive = () => { halt(); positions[i] = to; draw(); gaze(); setCam(c); walking = false; panCamera(); ringTimer = setTimeout(() => highlight(-1), reducedMotion.matches ? 1500 : 700); };
     highlight(i);
     if (reducedMotion.matches || document.hidden || !duration) { arrive(); return done(); }
     halt(); manual = false; walking = true;
@@ -104,7 +111,7 @@ const Board = (() => {
     for (let k = 1; k <= fields * 2; k++) timers.push(setTimeout(() => {
       if (id !== walkId) return;
       const now = z[Math.min(z.length - 1, Math.round(k / fields / 2 * (z.length - 1)))];
-      order(now); Plants.brush(...now["pawn" + i], 62, to > from ? 9 : -9); if (to > from && k % 2 === 0) tick?.(from + k / 2);
+      order(now); if (i === watched) gaze(now["pawn" + i]); Plants.brush(...now["pawn" + i], 62, to > from ? 9 : -9); if (to > from && k % 2 === 0) tick?.(from + k / 2);
     }, duration * k / fields / 2));
     // Timers also run in a hidden tab, so the figure always reaches its target
     timers.push(setTimeout(() => { if (id === walkId) { walkId++; arrive(); } else timers.forEach(clearTimeout); done(); }, duration + 20));
@@ -170,8 +177,9 @@ const Board = (() => {
   return {
     FIGURES, portrait, petArt, petFace, setPets, petSpot: i => petSpots[i], setGate, setFigures, walk,
     isPortrait() { measure(); return isPortrait(); },
-    setScenery({ sea, waves, surf, train, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; $("train").innerHTML = train; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); },
-    setPositions(o, w = []) { walkId++; walking = false; halt(); positions = [...o]; setHidden(w); },
+    setScenery({ sea, waves, surf, train, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; $("train").innerHTML = train; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); gaze(); },
+    setPositions(o, w = []) { walkId++; walking = false; halt(); positions = [...o]; setHidden(w); gaze(); },
+    watch(i) { watched = i; gaze(); },
     setHidden, highlight,
     // Short text that rises above a figure, e.g. "+3"
     shout(i, text, color) {
