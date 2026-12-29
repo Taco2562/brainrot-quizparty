@@ -609,8 +609,11 @@ const show = async (z, g) => {
     modal(""); Board.setFocus(z.move.who);
     $("dock").innerHTML = `<p class="big">${SPECIALS[z.kind].name}: ${name} ${esc(z.info.slice(0, 160))}</p>`;
     await moveAll(); if (g !== generation) return;
-    z.gains.forEach((n, i) => { if (n) Board.shout(i, (n > 0 ? "+" : "−") + Math.abs(n), n > 0 ? "#1f5fae" : "#a8242f"); }); if (z.gains.some(n => n)) z.gains[z.move.who] > 0 ? beep(988, 1319) : beep(330, 247);
-    await pause(1700); if (g === generation && controls(z) && s === z) afterWalk();
+    const taxed = z.kind === "tax" && z.outcome < 3, payers = z.gains.map((n, i) => taxed && n < 0 ? i : -1).filter(i => i >= 0);
+    if (payers.length) { beep(1568, 1175, 784, 392); await Promise.all(payers.map(i => Board.zap(i, z.move.who))); if (g !== generation) return; }
+    if (taxed && !z.gains[z.move.who]) Board.shout(z.move.who, "Pleite!", "#a8242f", 2300);
+    z.gains.forEach((n, i) => { if (n) Board.shout(i, (n > 0 ? "+" : "−") + Math.abs(n), n > 0 ? "#1f5fae" : "#a8242f", 2300); }); if (z.gains.some(n => n)) z.gains[z.move.who] > 0 ? beep(988, 1319) : beep(330, 247);
+    await pause(z.gains.some(n => n) || taxed ? 2400 : 1700); if (g === generation && controls(z) && s === z) afterWalk();
   } else if (z.phase === "shop") {
     const p = z.players[z.move.who], full = p.cards.length >= MAX_CARDS, broke = !z.foods.some(b => PETS[b].food.price <= p.coins) && !full && z.goods.every(k => CARDS[k].price > p.coins);
     Board.setFocus(z.move.who);

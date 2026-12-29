@@ -46,6 +46,7 @@ button:not(:disabled):active{--peel:22px;transform:translateY(2px);transition-du
 #water #train{left:708px;top:-95px;width:168px;height:30px;animation:w-train 34s linear infinite}
 @keyframes w-train{0%{transform:translateX(-1900px);animation-timing-function:cubic-bezier(.2,.4,.5,1)}38%,48%{transform:none;animation-timing-function:cubic-bezier(.5,0,.8,.6)}86%,to{transform:translateX(1900px)}}
 #board{touch-action:none;cursor:grab}#board:active{cursor:grabbing}
+.laser{position:absolute;height:14px;margin-top:-7px;border-radius:7px;transform-origin:0 50%;background:linear-gradient(#ff2a1a00,#ff2a1a 30%,#fff3d6 45% 55%,#ff2a1a 70%,#ff2a1a00);filter:drop-shadow(0 0 5px #ff3b22)}.laser::after{content:"";position:absolute;right:-26px;top:-19px;width:52px;height:52px;border-radius:50%;background:radial-gradient(#fff 15%,#ffcf4a 35%,#ff3b2200 70%)}
 .flash{position:absolute;width:0;height:0}.flash::before{content:"";position:absolute;inset:-130px;border-radius:50%;background:radial-gradient(#fff 12%,#fff6c9cc 30%,#fff6c900 70%)}
 .shout{position:absolute;z-index:9;transform:translateX(-50%);line-height:0;white-space:nowrap;font-size:44px;font-weight:800;-webkit-text-stroke:8px #fff;paint-order:stroke fill;stroke-linejoin:round}
 /* Animate only transform and opacity, in steps, so little has to be repainted. While a window covers the board everything rests. */

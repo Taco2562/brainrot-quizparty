@@ -2,7 +2,7 @@
 // The camera, the water and every figure move by CSS transforms only, so the browser shifts finished pictures instead of painting the board again.
 // From back to front: sea, waves, surf, train, land, objects on it, gate, moving scenery, figures.
 const Board = (() => {
-  const { points, stalls, petSpots, gate, eyeAt, flashAt } = LAYOUT;   // field positions etc., filled in by the build
+  const { points, stalls, petSpots, gate, eyeAt, branchEyeAt, flashAt } = LAYOUT;   // field positions etc., filled in by the build
   const root = document.getElementById("board"), reducedMotion = matchMedia("(prefers-reduced-motion:reduce)");
   const WORLD = `viewBox="-1500 -1500 4300 3700" class="sheet" aria-hidden="true"`;
   root.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>${GRADIENTS}</defs></svg>
@@ -186,11 +186,21 @@ const Board = (() => {
     watch(i) { watched = i; gaze(); },
     setHidden, highlight,
     // Short text that rises above a figure, e.g. "+3"
-    shout(i, text, color) {
+    shout(i, text, color, ms = 1500) {
       const [x, y] = spot(positions[i]), t = document.createElement("div");
       t.className = "shout"; t.style.cssText = `left:${x}px;top:${y - 80}px;color:${color}`; t.textContent = text; pieces.after(t);
-      if (!reducedMotion.matches) t.animate([{ transform: "translate(-50%,24px)", opacity: 0 }, { transform: "translate(-50%,0)", opacity: 1, offset: .25 }, { transform: "translate(-50%,-26px)", opacity: 0 }], 1500);
-      setTimeout(() => t.remove(), 1450);
+      if (!reducedMotion.matches) t.animate([{ transform: "translate(-50%,24px)", opacity: 0 }, { transform: "translate(-50%,0)", opacity: 1, offset: 375 / ms }, ...(ms > 1500 ? [{ transform: "translate(-50%,0)", opacity: 1, offset: .8 }] : []), { transform: "translate(-50%,-26px)", opacity: 0 }], ms);
+      setTimeout(() => t.remove(), ms - 50);
+    },
+    // The eye of the tax office at the field of figure `who` fires a laser at figure i. Resolves when it fades, at once without motion.
+    zap(i, who) {
+      if (reducedMotion.matches || document.hidden) return Promise.resolve();
+      const at = spot(positions[who]), away = p => Math.hypot(p[0] - at[0], p[1] - at[1]), from = away(eyeAt) < away(branchEyeAt) ? eyeAt : branchEyeAt;
+      const [x, y] = spot(positions[i]), dx = x - from[0], dy = y - 45 - from[1], t = document.createElement("div"), turn = `rotate(${Math.atan2(dy, dx)}rad)`;
+      t.className = "laser"; t.style.cssText = `left:${from[0]}px;top:${from[1]}px;width:${Math.hypot(dx, dy)}px`; pieces.after(t);
+      t.animate([{ transform: `${turn} scale(0,1)`, opacity: 1 }, { transform: `${turn} scale(1,1)`, opacity: 1, offset: .25 }, { transform: `${turn} scale(1,1.5)`, opacity: 1, offset: .5 }, { transform: `${turn} scale(1,1)`, opacity: 1, offset: .75 }, { transform: `${turn} scale(1,0)`, opacity: 0 }], 1100);
+      setTimeout(() => t.remove(), 1050);
+      return new Promise(r => setTimeout(r, 800));
     },
     // The speed camera goes off
     flash() {

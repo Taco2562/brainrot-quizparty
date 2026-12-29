@@ -1,5 +1,5 @@
 // Builds the scenery once at build time, so no phone has to compute it: landscape, field positions and pet spots.
-// Returns { points, stalls, petSpots, gate, eyeAt, flashAt, sea, waves, surf, train, land, objects, motion }. Used by tools/build.mjs only.
+// Returns { points, stalls, petSpots, gate, eyeAt, branchEyeAt, flashAt, sea, waves, surf, train, land, objects, motion }. Used by tools/build.mjs only.
 export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_COINS, SPEED_FIELD, SPEED_FINE, SPOT, fieldKind }) => {
   // Course of the path: from the left island over a bridge to the middle one, over the big bridge and up the hairpins to the student grant office
   const PATH = [[462,86],[395,112],[345,165],[326,235],[298,290],[234,318],[204,370],[232,425],[310,436],[382,447],[425,502],[498,542],[560,490],[553,395],[526,315],[520,240],[555,165],[612,120],[680,114],[746,88],[820,58],[895,88],[950,152],[972,228],[938,300],[860,328],[790,362],[762,440],[790,518],[865,560],[950,578],[1030,592],[1110,597],[1200,602],[1310,594],[1396,540],[1384,466],[1300,438],[1205,430],[1138,376],[1160,312],[1250,292],[1335,286],[1390,232],[1352,174],[1250,160]];
@@ -218,7 +218,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
   const luggage = (x, y, k = 1) => place(x, y, k, `${shadow(28, 5, 3)}<path d="M-9 1V-20Q-9-22-7-22H7Q9-22 9-20V1Z" fill="#d2574b"/><path d="M5 1V-22H7Q9-22 9-20V1Z" fill="#a8463a" opacity=".99"/><path d="M-4-22V-29H4V-22" stroke="#8a93a0" stroke-width="2" fill="none"/><path d="M-9-15H9M-9-6H9" stroke="${INK}" stroke-width="1.2" opacity=".99"/><circle cx="-3" cy="-10.5" r="3" fill="#f4c64e" opacity=".99"/><path d="M9 2V-12Q9-20 17-20T25-12V2Z" fill="#5f9a5c"/><path d="M12 2V-7H22V2Z" fill="#7fbf72" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity=".99"/><path d="M14-20Q17-25 20-20" stroke="#3f6b45" stroke-width="2" fill="none"/><path d="M-29 3V-5H-12V3Z" fill="#8fd0dc"/><path d="M-28-5V-12H-13V-5Z" fill="#f2b84a"/><path d="M-26-12V-18H-15V-12Z" fill="#e98ca0"/><path d="M-29-4.5H-12M-28-11.5H-13M-26-17.5H-15" stroke="#fffdf4" stroke-width="2" opacity=".99"/><path d="M-29-6H-12M-28-13H-13" stroke="${INK}" stroke-width="1.2" opacity=".99"/>`);
   const farewell = (x, y, k = 1) => place(x, y, k, `${shadow(10, 3, 3)}<path d="M-1.5 1V-24H1.5V1Z" fill="#8a5a36"/><path d="M-32-23.5-24-32H24V-15H-24Z" fill="#f4c64e"/><text x="-2" y="-20" font-size="9.5" font-weight="900" font-family="Outfit,Segoe UI,sans-serif" text-anchor="middle" fill="#2b2230">Amt 99 km</text>`);
   // Tax office: a black glass giant with flowing ribs that watches everybody through the opening in its crooked top
-  const TAX_OFFICE = [424, 304];
+  const TAX_OFFICE = [424, 304], TAX_BRANCH = [849, 512];
   const taxOffice = (x, y) => keepsClear("tax office", place(x, y, 1, `${shadow(58, 8, 14)}<path d="M-40 1V-90Q-40-108-31-118-24-126-23-140-20-163-3-163 12-162 20-150 28-137 32-124 42-106 42-86V1Z" fill="#2f3750"/>
     <path d="M14 1V-92Q13-112 4-124L-2-134Q14-134 22-146 28-136 32-124 42-106 42-86V1Z" fill="#232a3e" opacity=".99"/>
     <path d="M-40 1V-88Q-39-106-26-108H-15Q-4-107-4-92V1Z" fill="#39435e" opacity=".99"/><path d="M-40 1V-88Q-39-104-28-106-33-100-33-88V1Z" fill="#4b5777" opacity=".99"/>
@@ -253,7 +253,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
     // Middle island: station, gym, car park, city park with the lake
     hookah(780, 250, 1), { y: 251, svg: puffs(781, 152, 1) }, { y: 252, svg: puffs(827, 230, .6) }, tower(738, 230, 32, 84, "brick"), station(836, 146, 1), gym(878, 252, .98), coupe(918, 398, 1.4), rims(1189, 503, .95), speaker(826, 410, 1.3), perfume(1010, 422, 1.25), { y: 421, svg: smoke(1014, 368, .9, "#f3d3dc") }, parcels(966, 522, .92),
     tower(872, 32, 44, 28, "rose", { sign: "ALTENHEIM" }), planter(925, 52, 1.05), tower(992, 122, 30, 96, "sand", { top: "step" }), tower(1016, 200, 32, 118, "glass", { top: "mast" }),
-    carRed(850, 278, .8), taxi(912, 470, .8), taxBranch(849, 512), sofa(950, 644, .95), scooterPurple(846, 634, .86), subway(908, 176, .8), billboard(876, 654, .95), swallowed(995, 335, 1),
+    carRed(850, 278, .8), taxi(912, 470, .8), taxBranch(...TAX_BRANCH), sofa(950, 644, .95), scooterPurple(846, 634, .86), subway(908, 176, .8), billboard(876, 654, .95), swallowed(995, 335, 1),
     // Hill: houses on the terraces, the office on top
     sausageStand(1160, 566, 1.1), books(1212, 568, 1.1), website(1284, 570, 1.12), house2(1346, 560, .6), speedCamera(...SPEED_CAMERA), crane(1440, 480, .8), craneNotice(1220, 658, .9), roadworks(1364, 652, 1), scooterOrange(1290, 662, .86), scooterPurple(1310, 664, .86), scooterMint(1170, 664, .9), scooterOrange(192, 300, .86), 
     tower(1336, 404, 32, 66, "slate"), tower(1372, 400, 26, 48, "cream"),
@@ -494,7 +494,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
 
   // Everything that moves goes into a picture of its own, so the large landscape never has to be painted again because of it
   const land = split(picture), objects = split(scene);
-  return { points: points.map(p => p.map(r2)), stalls: stalls.map(p => p.map(r2)), petSpots, gate, eyeAt: [TAX_OFFICE[0] - 1.5, TAX_OFFICE[1] - 141], flashAt: [SPEED_CAMERA[0] - 2 * SPEED_CAMERA[2], SPEED_CAMERA[1] - 50 * SPEED_CAMERA[2]], sea, waves: waveSheets, surf, train: fresh(train), land: fresh(land.still), objects: fresh(objects.still), motion: fresh(land.motion + objects.motion) };
+  return { points: points.map(p => p.map(r2)), stalls: stalls.map(p => p.map(r2)), petSpots, gate, eyeAt: [TAX_OFFICE[0] - 1.5, TAX_OFFICE[1] - 141], branchEyeAt: [TAX_BRANCH[0] + 1, TAX_BRANCH[1] - 44], flashAt: [SPEED_CAMERA[0] - 2 * SPEED_CAMERA[2], SPEED_CAMERA[1] - 50 * SPEED_CAMERA[2]], sea, waves: waveSheets, surf, train: fresh(train), land: fresh(land.still), objects: fresh(objects.still), motion: fresh(land.motion + objects.motion) };
 };
 
 const r2 = v => Math.round(v * 100) / 100;
