@@ -29,7 +29,7 @@ const LOADED_MIN = 4, GAMBLE_MIN = 4, GAMBLE_FACTOR = 3;   // lowest number with
 const REJECT_FIELDS = 5, REJECT_COINS = 5, LEAP_FIELDS = 2, LEAPS_LATER = 2, WEBSITE_DOWN = .5, SLOW_TIME = 10;
 const ESTIMATE_EVERY = 5;   // every 5th question of a game is an estimate for everybody
 // Special fields lie beside the building they belong to: tax office, shisha bars, stops of the city train, flats. Shops, the speed camera and the gate stay blue.
-const SPECIAL_FIELDS = { tax: [3, 15], wheel: [6, 27], train: [12, 21, 29, 35], pot: [14, 32, 40] };
+const SPECIAL_FIELDS = { tax: [15, 31], wheel: [6, 27], train: [12, 21, 29, 35], pot: [14, 32, 40] };
 const fieldKind = i => COURSE_FIELDS.includes(i) ? "course" : RED_FIELDS.includes(i) ? "red" : GREEN_FIELDS.includes(i) ? "green" : Object.keys(SPECIAL_FIELDS).find(k => SPECIAL_FIELDS[k].includes(i)) ?? "blue";
 // Course registration: the mini game for everybody. Whoever picks the right course first gets the coins. A wrong pick locks the list for some seconds.
 const COURSE_FIELDS = [11, 23, 36], COURSE_COINS = 10, COURSE_LOCK = 3, COURSE_TIME = 20;

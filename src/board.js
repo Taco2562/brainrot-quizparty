@@ -34,8 +34,10 @@ const Board = (() => {
   const setGate = open => { $("gate-bars").style.display = open ? "none" : ""; };
   // Sign with the food above the shop while the pet is still hungry
   const foodIcon = n => `fill="none" stroke="${PETS[n].food.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${PETS[n].food.icon}"/>`;
-  const drawSigns = () => { $("signs").innerHTML = pets.map((t, n) => { if (t.who >= 0 || t.gone) return ""; const l = SHOPS.findIndex(x => x[0] === t.shop), [x, y] = stalls[l], beside = pets.some((v, m) => m !== n && v.who < 0 && !v.gone && v.shop === t.shop) ? (n ? 21 : -21) : 0;
-    return `<g transform="translate(${r1(x + beside)} ${r1(y - 92)})"><path d="M-5 14 0 22 5 14H10Q19 14 19 5V-11Q19-20 10-20H-10Q-19-20-19-11V5Q-19 14-10 14Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-12 -15)" ${foodIcon(n)}</g></g>`; }).join(""); };
+  // They hang beside the name of the shop where they hide no field. Second sign at the same shop: offset per shop. Behind the last shop there are no pets.
+  const SECOND_SIGN = [[48, 0], [90, 0], [48, -44], [90, 0], [90, 0]];
+  const drawSigns = () => { $("signs").innerHTML = pets.map((t, n) => { if (t.who >= 0 || t.gone) return ""; const l = SHOPS.findIndex(x => x[0] === t.shop), [x, y] = stalls[l], second = n && pets[0].who < 0 && !pets[0].gone && pets[0].shop === t.shop, [beside, up] = second ? SECOND_SIGN[l] : [l ? 48 : -48, 0];
+    return `<g transform="translate(${r1(x + beside)} ${r1(y - 70 + up)})"><path d="M-5 14 0 22 5 14H10Q19 14 19 5V-11Q19-20 10-20H-10Q-19-20-19-11V5Q-19 14-10 14Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-12 -15)" ${foodIcon(n)}</g></g>`; }).join(""); };
   const setPets = t => { pets = t; PET_ART.forEach((_, n) => { const g = $("pet" + n); g.style.display = t[n] ? "" : "none"; g.querySelector(".hunger").style.display = t[n]?.who < 0 ? "" : "none"; }); drawSigns(); draw(); };
   // What the kitty holds, written on its fields. null = no game
   const setPot = n => { $("pots").innerHTML = n === null ? "" : SPECIAL_FIELDS.pot.map(f => { const w = 11 + 5 * String(n).length; return `<g transform="translate(${points[f][0]} ${points[f][1] + 21})"><rect x="${-w}" y="-11" width="${2 * w}" height="22" rx="11" fill="#2b2539" stroke="#f4c64e" stroke-width="2.500"/><text y="6" font-size="17" text-anchor="middle" fill="#ffe08a">${n}</text></g>`; }).join(""); };
