@@ -433,7 +433,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
   const points = Array.from({ length: GOAL + 1 }, (_, i) => { const p = pointAt(pathLength * i / GOAL); return [p.x, p.y]; });
   const fields = points.map(([x, y], i) => i === 0
     ? `<g transform="translate(${x} ${y})"><circle cx="2" cy="8" r="32" fill="${INK}" opacity=".2"/><path d="M-29 0V5A29 29 0 0 0 29 5V0Z" fill="#c98f2c" stroke="${INK}" stroke-width="4.5"/><circle r="29" fill="#f4c64e" stroke="${INK}" stroke-width="3"/><circle r="23" fill="#3c3550" stroke="${INK}" stroke-width="2"/><text y="5.5" font-size="15.5" fill="#fff6e2" text-anchor="middle">Start</text></g>`
-    : i === GOAL ? "" : `<use href="#b-${fieldKind(i)}" x="${r1(x)}" y="${r1(y)}"/>`).join("");
+    : i > GATE ? "" : `<use href="#b-${fieldKind(i)}" x="${r1(x)}" y="${r1(y)}"/>`).join("");
   const hidden = boxes.flatMap(box => points.flatMap((p, i) => i < GOAL && hides(box, p) ? [`${box[0]} hides field ${i}`] : []));
   if (hidden.length) (process.env.DRAFT ? console.log : m => { throw new Error(m); })(hidden.join("\n"));
   // The speed camera watches one field: yellow ring around it and a measuring line across the road right behind it

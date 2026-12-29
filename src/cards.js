@@ -17,6 +17,7 @@ const PETS = [
 const PET_FROM = 11, PET_TO = 40;   // not on the first or last 10 fields
 // Everybody stops at the gate. Only a correct answer to a hard question leads from there to the goal.
 const GATE = 48;
+const fieldsLeft = pos => pos >= GOAL ? 0 : GATE + 1 - pos;   // behind the gate the way leads straight into the office, there is no field in between
 // Slippery slope: behind the last shop a wrong answer makes the player slide back and lose coins to whoever is last.
 // Whoever is last themselves only slides a little and keeps the coins, so the others can catch up. Nobody slides further back than the last shop.
 const SLOPE_START = SHOPS.at(-1)[0] + 1, SLIDE_FIELDS = 3, SLIDE_COINS = 5, SLIDE_FIELDS_LAST = 1;
