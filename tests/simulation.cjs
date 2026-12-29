@@ -33,7 +33,7 @@ const steps = {
     commit({ phase: "ready-to-roll", move: { who: s.turn, kind: "question", rest: 0, stopped: false } });
   },
   slide: () => nextTurn(), skip: () => nextTurn(),
-  "ready-to-roll": () => rollDie(), roll: () => afterMove(), move: () => afterMove(), field: () => afterField(), special: () => settle(), settled: () => nextTurn(),
+  "ready-to-roll": () => rollDie(), roll: () => afterMove(), move: () => afterMove(), field: () => afterField(), special: () => settle(), settled: () => afterWalk(),
   shop(p) {
     const food = s.foods.filter(i => PETS[i].food.price <= p.coins);
     if (food.length && Math.random() < .85) return buy("f" + food[random(food.length)]);

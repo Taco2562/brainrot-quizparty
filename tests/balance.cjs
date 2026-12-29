@@ -3,9 +3,11 @@
 const { simulate } = require("./simulation.cjs"), games = +process.argv[2] || 3000, SLOPE = 42;
 const sum = l => l.reduce((a, b) => a + b, 0), mean = l => l.length ? sum(l) / l.length : 0;
 const quantile = (l, q) => [...l].sort((a, b) => a - b)[Math.floor(l.length * q)] ?? 0;
-const seconds = (z, before) => ({ choose: 4, question: 8, result: z.guess === 0 ? 1.4 : 2.8, skip: 2.8, slide: 3, "ready-to-roll": .7, field: 1.5, special: 4.5, settled: 2.2, shop: 6, pet: 3, fed: 1.9, card: 3.8, duel: z.estimate === null ? 9 : 13, "duel-end": z.estimate === null ? 3.3 : 5.3, "play-card": 2 }[z.phase] ?? (z.phase === "roll" ? 2.4 : 0))
+const seconds = (z, before) => ({ choose: 4, question: 8, result: z.guess === 0 ? 1.4 : 2.8, skip: 2.8, slide: 3, "ready-to-roll": .7, field: 1.5, special: 4.5, settled: z.gains?.some(n => n) ? 3.4 : 2.2, shop: 6, pet: 3, fed: 1.9, card: 3.8, duel: z.estimate === null ? 9 : 13, "duel-end": z.estimate === null ? 3.3 : 5.3, "play-card": 2 }[z.phase] ?? (z.phase === "roll" ? 2.4 : 0))
   + (["roll", "move"].includes(z.phase) ? 1.2 + .33 * Math.abs(z.players[z.move.who].pos - z.before[z.move.who]) : 0);
 
+// After a card or its walk the same turn goes on. Jumps from the maths card start a turn with a move.
+const startsTurn = (before, now) => now.phase === "choose" ? !(before.phase === "play-card" || (before.move?.kind === "card" && ["move", "settled", "shop", "fed", "pet"].includes(before.phase))) : now.phase === "move" && !!now.move.leap;
 const measure = (count, big = false, play = simulate) => {
   const wins = Array(count).fill(0), rounds = [], minutes = [], waits = [], idles = [], coins = [], pushed = [], stolen = [], pots = [], estimates = [], leaderWins = [], played = [], spread = [];
   for (let g = 0; g < games; g++) {
@@ -13,7 +15,7 @@ const measure = (count, big = false, play = simulate) => {
     const own = Array(count).fill(0), busy = Array(count).fill(0);
     const end = play(count, (before, now) => {
       const mover = ["roll", "move"].includes(now.phase) ? now.move.who : now.phase === "duel-end" ? now.winner : now.turn;
-      if (now.phase === "choose" && !["play-card", "move", "roll"].includes(before.phase)) { turns++; if (own[now.turn]) waits.push(time - own[now.turn]); }
+      if (startsTurn(before, now)) { turns++; if (own[now.turn]) waits.push(time - own[now.turn]); }
       const active = now.phase === "duel" ? now.duelists : ["choose", "question"].includes(now.phase) ? now.big && now.phase === "question" ? now.players.map((_, i) => i) : [now.turn] : [];
       active.forEach(i => { idles.push(time - busy[i]); });
       time += seconds(now, before);

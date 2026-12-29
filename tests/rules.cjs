@@ -192,7 +192,22 @@ for (let i = 0; i < 60000; i++) {
   Object.assign(state, { turn: 0, pot: 5, pets: [{ field: 20, who: -1 }, { field: 30, who: -1 }] });
   startTurn([{ ...player(12), late: true }, player(1)], 0); assert.deepEqual([committed.phase, committed.late, committed.players[0].late], ["skip", true, false]);
   startTurn(committed.players, 0); assert.equal(committed.phase, "choose");
-  Object.assign(state, { kind: "train", outcome: 0, victim: -1, players: [{ ...player(12), food: [true, false] }, { ...player(1), food: [false, false] }] });
+  Object.assign(state, { move: { who: 0, kind: "question" }, kind: "train", outcome: 0, victim: -1, players: [{ ...player(12), food: [true, false] }, { ...player(1), food: [false, false] }] });
   settle(); assert.deepEqual([committed.phase, committed.before, positions(committed.players), committed.gains, committed.players[0].food], ["settled", [12, 1], [21, 1], [8, 0], [false, false]]);
+
+  // The special fields work after every walk: for whoever walked, and a card move goes on with the question
+  const walk = (kind, who, pos) => {
+    let after;
+    const [arrived, afterWalk] = new Function("s", "commit", "nextTurn", `${read("cards.js")} const random = () => 0, hasLeft = [];
+      ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const arrived =", "const settle =")} return [arrived, afterWalk];`)(
+      { turn: 0, pot: 5, move: { who, kind, rest: 0 }, players: [0, 1].map(i => player(i === who ? pos : 2)) }, z => after = z, () => after = { phase: "next" });
+    arrived(); const first = after; afterWalk(); return [first.phase, first.kind, after.phase];
+  };
+  for (const [kind, fields] of Object.entries(SPECIAL_FIELDS)) for (const pos of fields) {
+    assert.deepEqual(walk("question", 0, pos), ["special", kind, "next"]);
+    assert.deepEqual(walk("card", 0, pos), ["special", kind, "choose"]);
+    for (const who of [0, 1]) assert.deepEqual(walk("duel", who, pos), ["special", kind, "next"]);
+  }
+  assert.equal(walk("duel", 1, 11)[0], "next"); assert.equal(walk("card", 0, 11)[0], "choose");
 }
 console.log("rules ok");
