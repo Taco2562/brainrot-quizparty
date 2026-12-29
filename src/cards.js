@@ -33,6 +33,9 @@ const SPECIAL_FIELDS = { tax: [15, 31], wheel: [6, 27], train: [12, 21, 29, 35],
 const fieldKind = i => COURSE_FIELDS.includes(i) ? "course" : RED_FIELDS.includes(i) ? "red" : GREEN_FIELDS.includes(i) ? "green" : Object.keys(SPECIAL_FIELDS).find(k => SPECIAL_FIELDS[k].includes(i)) ?? "blue";
 // Course registration: the mini game for everybody. Whoever picks the right course first gets the coins. A wrong pick locks the list for some seconds.
 const COURSE_FIELDS = [11, 23, 36], COURSE_COINS = 10, COURSE_LOCK = 3, COURSE_TIME = 20;
+// Big round: a switch in the lobby for 4 to 6 players. A normal round never uses these values. tests/balance.cjs compares both.
+// Everybody waits longer there, so the roll after a right answer gets a tailwind, and the others may guess along: the fastest right one gets coins.
+const SEATS_NORMAL = 4, SEATS_BIG = 6, BIG_FROM = 4, TAILWIND = 2, TIP_COINS = 1;
 const steal = (ofName, to, n) => { const m = Math.min(n, ofName.coins); ofName.coins -= m; to.coins += m; return m; };
 
 // Cards from the shop. run(me, rival, buff) changes the game state when the card is used, move = steps to walk at once.

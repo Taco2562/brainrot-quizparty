@@ -60,7 +60,7 @@ EVENTS.forEach(e => assert(!!e.roll !== !!e.run, `${e.name}: either rolls or act
 // ---------- Every event that can come up changes something for every winner ----------
 const pick = list => list[Math.floor(Math.random() * list.length)];
 for (let i = 0; i < 60000; i++) {
-  const players = Array.from({ length: pick([2, 3, 4]) }, () => player(pick([0, 2, 4, 9, 21, 48]), pick([0, 1, 5, 9]), pick([[], [1], [1, 2, 3]])));
+  const players = Array.from({ length: pick([2, 3, 4, 5, 6]) }, () => player(pick([0, 2, 4, 9, 21, 48]), pick([0, 1, 5, 9]), pick([[], [1], [1, 2, 3]])));
   for (const e of EVENTS.filter(e => e.run && e.weight)) {
     if (e.canUse && !players.every(p => e.canUse(p, players.filter(o => o !== p)))) continue;
     const after = structuredClone(players), winner = pick([...players.keys()]), text = e.run(after[winner], after.filter((_, k) => k !== winner));
@@ -125,6 +125,22 @@ for (let i = 0; i < 60000; i++) {
     r = roll(buffOf("Pudding mit Gabel"), { kind: "duel" }); assert.equal(r.steps, r.dice[0] * 2);              // a duel roll ignores dice cards
     assert.deepEqual(r.buff, {});
   }
+}
+
+// ---------- Big round: tailwind and guessing along ----------
+{
+  const game = read("game.js"), state = {}; let committed;
+  const [rollDie, answer, tipKey] = new Function("s", "commit", "answers", `${read("cards.js")} let hasLeft = [], turnTimer = 0; const random = n => Math.floor(Math.random() * n), CATEGORIES = [0, 1, 2], performance = 0, session = 0, Net = 0, beep = 0;
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const mayTip =", "// What a wrong answer costs")} ${between(game, "const advance =", "// Each food exists")} return [rollDie, answer, tipKey];`)(state, z => { committed = z; }, state.answers = []);
+  const six = () => Array.from({ length: 6 }, () => ({ ...player(1), ok: 0, total: 0 }));
+  for (const [big, kind, more] of [[true, "question", 2], [true, "duel", 0], [false, "question", 0], [undefined, "question", 0]]) {
+    Object.assign(state, { big, phase: "ready-to-roll", ev: 0, buff: {}, turn: 0, move: { who: 0, kind }, pets: [{ field: 20, who: 1 }, { field: 30, who: 1 }], players: six() });
+    rollDie(); assert.equal(committed.players[0].pos - 1 + committed.move.rest, committed.dice[0] + more);
+  }
+  const ask = (big, f, tips) => { Object.assign(state, { big, phase: "question", f, gone: ["a"], removed: [], buff: {}, players: six(), turn: 0 }); state.answers.length = 0; tips.forEach(([i, guess, ms, old]) => { state.answers[i] = { tip: old ? "0:x" : tipKey(state), guess, ms }; }); answer(0); return [committed.tip, ...money(committed.players)]; };
+  assert.deepEqual(ask(true, [1, 5], [[0, 0, 1], [1, 2, 5], [2, 0, 900], [4, 0, 700], [5, 0, 1, true]]), [4, 6, 6, 6, 6, 7, 6]);   // fastest right one; not the player on turn, no old tips
+  assert.equal(ask(true, [3, 5], [[1, 0, 5]])[0], -1);                                                    // nobody guesses along at the gate
+  assert.equal(ask(false, [1, 5], [[1, 0, 5]])[0], -1);
 }
 
 // ---------- Slippery slope behind the last shop ----------

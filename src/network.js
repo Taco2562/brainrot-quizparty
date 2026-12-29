@@ -1,7 +1,7 @@
 // Direct connection between browsers through the invitation link (WebRTC with PeerJS).
-// The host's browser keeps the lobby: up to four seats, the game state and the latest duel answers.
+// The host's browser keeps the lobby: up to four seats, six in a big round, the game state and the latest duel answers.
 const Net = !window.RTCPeerConnection ? null : (() => {
-  const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", DAY = 864e5, SEATS = 4;
+  const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", DAY = 864e5;
   const readStore = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const writeStore = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const roomKey = c => "qp-room-" + c, tokenKey = c => "qp-seat-" + c;
@@ -23,7 +23,7 @@ const Net = !window.RTCPeerConnection ? null : (() => {
   const snapshot = i => ({ t: "room", me: i, seats: seats(), s: room.s, answers: room.answers });
   const updateSeats = (except = -1) => { persist(); sendAll({ t: "seats", seats: seats() }, except); };
   // Before the game starts, a guest without a connection gives up the seat
-  const freeSeat = () => { if (room.s) return -1; const i = [1, 2, 3].slice(0, SEATS - 1); return i.find(k => !room.seats[k]) ?? i.find(k => !isOnline(k)) ?? -1; };
+  const freeSeat = () => { if (room.s) return -1; const i = room.seats.map((_, k) => k).slice(1); return i.find(k => !room.seats[k]) ?? i.find(k => !isOnline(k)) ?? -1; };
   const handle = (i, m) => {
     if (m.t === "state" && m.s && Number.isSafeInteger(m.s.seq)) {
       // The first move with a new number counts; whoever is late gets the valid state back
@@ -132,9 +132,9 @@ const Net = !window.RTCPeerConnection ? null : (() => {
   const lock = name => !navigator.locks ? Promise.resolve(() => {}) : new Promise(resolve => navigator.locks.request(name, { ifAvailable: true }, l => l ? new Promise(free => resolve(free)) : void resolve(null)).catch(() => resolve(() => {})));
 
   const api = {
-    create() {
+    create(size) {
       const c = Array.from(crypto.getRandomValues(new Uint32Array(8)), n => ALPHABET[n % ALPHABET.length]).join("");
-      writeStore(roomKey(c), { seats: Array(SEATS).fill(null), s: null, answers: [], at: Date.now() });
+      writeStore(roomKey(c), { seats: Array(size).fill(null), s: null, answers: [], at: Date.now() });
       return c;
     },
     // Returns true if this browser already has a seat in the lobby
@@ -166,7 +166,6 @@ const Net = !window.RTCPeerConnection ? null : (() => {
       if (room) room.seats.forEach((p, i) => p && i > 0 && sendTo(i, { t: "closed" })); else if (joined) post(line, { t: "gone" });
       handlers = {}; const l = run; setTimeout(() => l === run && api.abandon(), 400);
     },
-    SEATS,
     connected: () => !!room || joined,
     state: s => room ? handle(0, { t: "state", s: structuredClone(s) }) : joined && post(line, { t: "state", s }),
     answer: d => room ? handle(0, { t: "answer", d }) : joined && post(line, { t: "answer", d }),

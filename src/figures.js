@@ -1,6 +1,6 @@
 // Everything a player can be or be followed by: player colors, ten living student things and the two pets.
 // All of them are invented for this game. Please do not add real people or characters that belong to somebody else.
-const COLORS = ["#cf4038", "#6a55c9", "#16857a", "#c9701a"];
+const COLORS = ["#cf4038", "#6a55c9", "#16857a", "#c9701a", "#d14b9a", "#56677f"];
 
 // Ten things from student life with a face, feet at (0,0), about 130 high, looking to the right. The drawing kit is in toon.js.
 // Every one needs an outline of its own, so they can be told apart when they are small: slim bottle, wide crate, round jar and so on.

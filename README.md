@@ -1,6 +1,6 @@
 # Quizparty
 
-A quiz board game for 2 to 4 players, played in the browser on a computer or phone. The game itself is in German.
+A quiz board game for 2 to 6 players, played in the browser on a computer or phone. The game itself is in German.
 **Play:** https://taco2562.github.io/brainrot-quizparty/
 
 Based on [caugo/quizparty](https://github.com/caugo/quizparty).
@@ -33,6 +33,10 @@ GitHub Pages serves the root folder of `main`, so a push is live after about a m
 | `src/style.css`, `src/index.html` | Look and page template |
 | `tools/scenery.mjs` | Draws the landscape, once, during the build |
 | `tools/build.mjs` | Bundles and minifies everything |
+
+## Big round
+
+The switch „Große Runde“ next to the invite link opens a lobby with six seats. From four players on it adds two rules: a tailwind of 2 fields on every roll after a right answer, and guessing along for a coin while somebody else is on turn. A normal round stays at four seats and never uses these rules. `node tests/balance.cjs` compares both in simulated games. The values stand in `src/cards.js`.
 
 ## How it stays fast
 

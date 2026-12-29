@@ -17,8 +17,8 @@ const Board = (() => {
   // Where every figure and pet stands for the given positions: { id: [x, y] }
   const layout = at => {
     const all = {};
-    // Figures on the same field stand side by side
-    at.forEach((p, i) => { const [x, y] = spot(p), group = at.map((_, k) => k).filter(k => k === i || (!missing[k] && Math.abs(at[k] - p) < 1)); all["pawn" + i] = [x + (group.indexOf(i) - (group.length - 1) / 2) * [54, 54, 54, 46, 40][group.length], y + 7]; });
+    // Figures on the same field stand side by side, five and six in two rows with everybody in a gap of the other row
+    at.forEach((p, i) => { const [x, y] = spot(p), group = at.map((_, k) => k).filter(k => k === i || (!missing[k] && Math.abs(at[k] - p) < 1)); n = group.indexOf(i), big = group.length > 4; all["pawn" + i] = [x + (n - (group.length - 1) / 2) * [54, 54, 54, 46, 40, 40, 40][group.length], y + 7 + (big ? n % 2 ? 20 : -20 : 0)]; });
     pets.forEach((t, n) => {
       if (t.who < 0) return all["pet" + n] = petSpots[t.field];
       const distance = 1.4 + pets.slice(0, n).filter(v => v.who === t.who).length * 1.1, p = at[t.who], [x, y] = spot(Math.max(0, p - distance));
@@ -56,7 +56,7 @@ const Board = (() => {
   const target = (at = spot(positions[focus] ?? positions[0])) => {
     const [w, h] = size, a = w / h;
     if (!active || mapView || !isPortrait()) {
-      // With three or four players a whole row of players covers the top, which must not hide the board
+      // With three or more players a whole row of players covers the top, which must not hide the board
       if (active && figs.length > 2) { const q = Math.min(.3, 88 / h), bh = Math.max(MAP[2] / a, MAP[3] / (1 - q)); return [MAP[0] - bh * a / 2, MAP[1] - q * bh - (bh * (1 - q) - MAP[3]) / 2, bh * a]; }
       const bw = Math.max(MAP[2], MAP[3] * a); return [MAP[0] - bw / 2, MAP[1] + MAP[3] / 2 - bw / a / 2, bw]; }
     const bw = Math.max(430, Math.min(620, 520 * a)), bh = bw / a;

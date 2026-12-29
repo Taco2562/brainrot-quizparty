@@ -45,10 +45,10 @@ const placePets = () => {
   const a = fields[0], b = fields.find(f => Math.abs(f - a) > 2 && Math.hypot(Board.petSpot(f)[0] - Board.petSpot(a)[0], Board.petSpot(f)[1] - Board.petSpot(a)[1]) > 90);
   return [a, b].map(field => { const shopsBefore = SHOPS.map(l => l[0]).filter(l => l < field); return { field, shop: shopsBefore[random(shopsBefore.length)], who: -1 }; });
 };
-const newGame = (people, turn, seq = 0) => ({ seq: seq + 1, n: Math.random(), phase: "choose", turn, offer: offerCategories(), gone: [], buff: {}, used: false, since: 0, pot: POT_START, pets: placePets(), estimate: null, between: false, stakes: people.map(() => 0), duelists: people.map((_, i) => i), players: people.map(p => ({ name: p.name, fig: p.fig, out: !!p.out, pos: 0, ok: 0, total: 0, coins: START_COINS, cards: [], slowed: false, leaps: 0, website: false, late: false, skipped: false, shield: false, food: [false, false] })) });
+const newGame = (people, turn, seq = 0, big = false) => ({ big, seq: seq + 1, n: Math.random(), phase: "choose", turn, offer: offerCategories(), gone: [], buff: {}, used: false, since: 0, pot: POT_START, pets: placePets(), estimate: null, between: false, stakes: people.map(() => 0), duelists: people.map((_, i) => i), players: people.map(p => ({ name: p.name, fig: p.fig, out: !!p.out, pos: 0, ok: 0, total: 0, coins: START_COINS, cards: [], slowed: false, leaps: 0, website: false, late: false, skipped: false, shield: false, food: [false, false] })) });
 // Who has to act: when rolling, in a shop or at a pet this can also be the other player after a duel
 const actor = z => ["ready-to-roll", "shop", "pet", "fed"].includes(z.phase) ? z.move.who : z.turn;
-// Two to four people play online. hasLeft: has left the game, awaySince: when the connection was lost (0 = connected)
+// Two to six people play online. hasLeft: has left the game, awaySince: when the connection was lost (0 = connected)
 let hasLeft = [], awaySince = [];
 const activePlayers = sp => sp.map((_, i) => i).filter(i => !sp[i].out && !hasLeft[i]);
 const others = (sp, who) => activePlayers(sp).filter(i => i !== who);
@@ -64,7 +64,7 @@ const isMe = z => session.mode === "local" || (session.mode === "bot" ? actor(z)
 const validate = z => {
   try {
     const isInt = (v, max) => Number.isInteger(v) && v >= 0 && v <= max, number = z?.players?.length;
-    if (!z || !isInt(z.seq, 1e9) || !["choose", "question", "result", "skip", "slide", "ready-to-roll", "roll", "move", "field", "special", "settled", "shop", "pet", "fed", "card", "duel", "duel-end", "play-card", "end"].includes(z.phase) || !(number >= 2 && number <= 4) || !isInt(z.turn, number - 1)) return null;
+    if (!z || !isInt(z.seq, 1e9) || !["choose", "question", "result", "skip", "slide", "ready-to-roll", "roll", "move", "field", "special", "settled", "shop", "pet", "fed", "card", "duel", "duel-end", "play-card", "end"].includes(z.phase) || !(number >= 2 && number <= SEATS_BIG) || !(z.big === undefined || typeof z.big === "boolean") || !isInt(z.turn, number - 1)) return null;
     if (!z.players.every(p => typeof p.name === "string" && isInt(p.fig, Board.FIGURES.length - 1) && isInt(p.pos, GOAL) && isInt(p.ok, 999) && isInt(p.total, 999) && isInt(p.coins, 9999) && isInt(p.leaps ?? 0, LEAPS_LATER) && Array.isArray(p.cards) && p.cards.length <= MAX_CARDS && p.cards.every(k => isInt(k, CARDS.length - 1)))) return null;
     if (!isInt(z.pot, 99999) || !isInt(z.since, 9999) || z.stakes.length !== number || !(Array.isArray(z.duelists) && z.duelists.length && z.duelists.every((i, n) => isInt(i, number - 1) && z.duelists.indexOf(i) === n)) || !z.stakes.every(n => isInt(n, STAKE)) || z.pets.length !== PETS.length || !z.pets.every(b => Board.petSpot(b.field) && SHOPS.some(l => l[0] === b.shop) && (b.who === -1 || isInt(b.who, number - 1))) || !z.players.every(p => p.food.length === PETS.length) || !(z.estimate === null || isInt(z.estimate, ESTIMATES.length - 1))) return null;
     if (!z.buff || typeof z.buff !== "object") return null;
@@ -72,7 +72,7 @@ const validate = z => {
     if (["slide", "roll", "move", "settled", "duel-end", "play-card"].includes(z.phase) && !(z.before?.length === number && z.before.every(p => isInt(p, GOAL)))) return null;
     if ((["question", "result"].includes(z.phase) || (["duel", "duel-end"].includes(z.phase) && z.estimate === null && z.ev !== REGISTRATION)) && !(z.f?.length === 2 && category(z.f[0])?.questions[z.f[1]] && [...z.ord].sort().join() === "0,1,2,3")) return null;
     if (z.phase === "slide" && !(isInt(z.slide?.fields, SLIDE_FIELDS) && isInt(z.slide.coins, SLIDE_COINS) && (z.slide.to === -1 || isInt(z.slide.to, number - 1)))) return null;
-    if (z.phase === "result" && !Number.isInteger(z.guess)) return null;
+    if (z.phase === "result" && !(Number.isInteger(z.guess) && isInt((z.tip ?? -1) + 1, number))) return null;
     if ((["ready-to-roll", "roll", "move", "shop", "pet", "fed"].includes(z.phase) || (z.phase === "play-card" && z.move)) && !(z.move && isInt(z.move.who, number - 1) && isInt(z.move.rest, GOAL) && ["question", "duel", "card", "gate"].includes(z.move.kind))) return null;
     if (z.move?.flashed && !isInt(z.move.fine, SPEED_FINE)) return null;
     if (z.phase === "roll" && !(Array.isArray(z.dice) && [1, 2].includes(z.dice.length) && z.dice.every(d => isInt(d, 6) && d > 0) && typeof z.info === "string")) return null;
@@ -143,13 +143,29 @@ const choose = k => {
   beep(520, 700);
   commit({ phase: "question", ...drawQuestion(k), removed: s.buff.half ? shuffle([1, 2, 3]).slice(0, 2) : [] });
 };
+// Big round: whoever is not on turn may guess along. The key stays the same for a second chance.
+const mayTip = z => z.big && z.f[0] !== CATEGORIES.length;
+const tipKey = z => `${z.gone.length}:${z.f.join("-")}`;
+const fastestTip = z => !mayTip(z) ? -1 : others(z.players, z.turn).filter(i => answers[i]?.tip === tipKey(z) && answers[i].guess === 0 && Number.isFinite(answers[i].ms)).sort((a, b) => answers[a].ms - answers[b].ms)[0] ?? -1;
+let tipShown = { key: "", t0: 0 };
+const sendTip = (z, guess) => {
+  if (s !== z || z.phase !== "question" || answers[session.me]?.tip === tipKey(z)) return;
+  const d = { tip: tipKey(z), guess, ms: performance.now() - tipShown.t0 };
+  answers[session.me] = d; Net.answer(d); beep(600); markTip(z);
+};
+const markTip = z => {   // the own guess stays marked, also after a reload or a second chance
+  const mine = answers[session.me]; if (mine?.tip !== tipKey(z)) return;
+  $("modal").querySelectorAll("[data-a]").forEach(b => { b.disabled = true; b.classList.toggle("mine", +b.dataset.a === mine.guess); });
+  if ($("tip-note")) $("tip-note").textContent = "Dein Tipp steht. Gleich kommt die Auflösung.";
+};
 const answer = guess => {   // guess: index of the original answer, 0 is correct, -1 = time is up
   if (s.phase !== "question") return;
   clearTimeout(turnTimer);
   if (guess !== 0 && s.buff.chance) return commit({ phase: "question", removed: guess > 0 ? [...s.removed, guess] : s.removed, buff: { ...s.buff, chance: false }, second: true });
   const sp = structuredClone(s.players), p = sp[s.turn];
   p.total++; if (guess === 0) p.ok++;
-  commit({ phase: "result", guess, players: sp, buff: guess === 0 ? s.buff : {}, second: false });
+  const tip = fastestTip(s); if (tip >= 0) sp[tip].coins += TIP_COINS;
+  commit({ phase: "result", guess, tip, players: sp, buff: guess === 0 ? s.buff : {}, second: false });
 };
 // What a wrong answer costs player `who` on the slippery slope, null anywhere else. to = who gets the coins, -1 = nobody
 const slideFor = (sp, who) => {
@@ -189,6 +205,7 @@ const rollDie = () => {
   const parts = moo ? [...dice, CROC_BONUS] : dice, sum = parts.reduce((a, b) => a + b, 0);
   let n = bust ? 1 : sum * multiplier, extras = [bust && "verzockt", parts.length > 1 && parts.join(" + "), multiplier > 1 && (multiplier > 2 ? "dreifach" : "doppelt"), me.slowed && "halbiert"].filter(Boolean).join(", ");
   if (me.slowed) { n = Math.ceil(n / 2); me.slowed = false; }
+  if (s.big && kind === "question") { n += TAILWIND; extras = [extras, `+${TAILWIND} Rückenwind`].filter(Boolean).join(", "); }
   const found = s.pets[1].who === who && random(2) === 0;
   if (found) me.coins += GUNTHER_FIND;
   const info = `${me.name} läuft ${n} ${n === 1 ? "Feld" : "Felder"} vor`, move = advance(sp, who, n, kind, !!buff.bump);
@@ -472,7 +489,7 @@ const richest = z => { const all = activePlayers(z.players), most = Math.max(...
 const hud = (z, before) => {
   Board.watch(richest(z)); Board.setPot(z.pot);
   $("pot").innerHTML = `${spotIcon("pot")}${z.pot}`; $("pot").hidden = false;
-  $("hud").classList.toggle("crowd", isCrowd(z));
+  $("hud").classList.toggle("crowd", isCrowd(z)); $("hud").classList.toggle("many", activePlayers(z.players).length > 4);
   const current = ["roll", "move"].includes(z.phase) ? z.move.who : actor(z);   // after a duel somebody else may walk than the player whose turn it is
   $("hud").innerHTML = z.players.map((p, i) => { if (p.out || hasLeft[i]) return ""; const at = before ? before[i] : p.pos, rest = fieldsLeft(at); const on = current === i && z.phase !== "end"; return `<div class="pl ${on ? "on" : ""} ${awaySince[i] ? "away" : ""}" style="--c:${COLORS[i]}"><div class="band"><b>${esc(p.name)}</b>${on && !["duel", "duel-end"].includes(z.phase) ? "<em>dran</em>" : `<small>Studi-Ausweis</small>`}</div><div class="photo">${Board.portrait(p.fig)}</div><div class="data"><span>${COIN}<strong>${p.coins}</strong> ${awaySince[i] ? `<span class="offline">offline</span>` : at === GATE ? "Barriere" : rest ? `noch ${rest}<span class="long"> Felder</span>` : "im Ziel"}</span>${p.cards.length || p.slowed || p.leaps || p.website || p.late || p.shield || p.food.some(Boolean) || z.pets.some(b => b.who === i) ? `<div class="minis">${PETS.map((b, n) => (z.pets[n].who === i ? `<i class="pet" title="${b.who} folgt ${esc(p.name)}">${Board.petFace[n]}</i>` : "") + (p.food[n] ? `<i style="--k:${b.food.color}" title="${b.food.name}">${iconSvg(b.food.icon)}</i>` : "")).join("")}${p.cards.map(k => `<i style="--k:${CARDS[k].color}" title="${CARDS[k].name}">${iconSvg(CARDS[k].icon)}</i>`).join("")}${p.slowed ? "<em>klebt fest</em>" : ""}${p.leaps ? `<em>Mathe ×${p.leaps}</em>` : ""}${p.website ? "<em>lädt …</em>" : ""}${p.late ? "<em>+60 min</em>" : ""}${p.shield ? "<em>Matcha</em>" : ""}</div>` : ""}</div></div>`; }).join("");
 };
@@ -493,12 +510,13 @@ const registrationHtml = z => `<div class="qhead" style="--k:#2e7f96"><span clas
   ${wantedHtml(z, z.winner < 0 ? "Zeit abgelaufen" : "Kurs voll")}<p class="big res" style="color:var(--${z.winner < 0 ? "bad" : "ok"})">${z.winner < 0 ? "Alle landen auf der Warteliste" : `${esc(z.players[z.winner].name)} ist drin und ${esc(z.info)}`}</p>
   ${z.winner < 0 ? "" : `<p>Angemeldet nach ${(z.ms / 1000).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Sekunden. ${z.duelists.length > 2 ? "Die anderen stehen" : `${esc(z.players[z.duelists.find(i => i !== z.winner)]?.name ?? "Niemand")} steht`} auf der Warteliste.</p>`}`;
 const questionHtml = z => {
-  const k = category(z.f[0]), q = k.questions[z.f[1]], done = z.phase !== "question";
+  const k = category(z.f[0]), q = k.questions[z.f[1]], done = z.phase !== "question", tips = !done && mayTip(z) && !isMe(z);
   return `<div class="qhead" style="--c:${COLORS[z.turn]};--k:${k.color}"><span class="tag">${esc(k.name)}</span><span class="who">${z.phase === "duel-end" ? EVENTS[z.ev].name : z.second ? "Zweite Chance!" : `${turnName(z)} antwortet`}</span></div>
   <h2 id="question-text">${esc(q.f)}</h2>
   ${done ? `<p class="big res" style="color:var(--${(z.phase === "duel-end" ? z.winner >= 0 : z.guess === 0) ? "ok" : "bad"})">${z.phase === "duel-end" ? (z.winner < 0 ? "Niemand hatte recht" : `${esc(z.players[z.winner].name)} ${esc(z.info.slice(0, 110))}`) : z.guess === 0 ? (z.f[0] === CATEGORIES.length ? "Richtig! Der Weg ins Ziel ist frei" : z.buff.vodka ? `Richtig! ${VODKA_STEPS} Felder vor` : "Richtig! Du darfst würfeln") : z.guess < 0 ? "Zeit abgelaufen" : "Leider falsch"}</p>`
     : `<div class="time" aria-hidden="true"><i id="time-bar"></i></div>`}
-  <div class="ans">${z.ord.map(i => `<button type="button" data-a="${i}" class="${done ? (i === 0 ? "ok" : z.phase === "result" && i === z.guess ? "no" : "") : ""}" ${done || !isMe(z) || z.removed.includes(i) ? "disabled" : ""} ${!done && z.removed.includes(i) ? `style="visibility:hidden"` : ""}>${esc(q.a[i])}</button>`).join("")}</div>`;
+  <div class="ans">${z.ord.map(i => `<button type="button" data-a="${i}" class="${done ? (i === 0 ? "ok" : z.phase === "result" && i === z.guess ? "no" : "") : ""}" ${done || !(isMe(z) || tips) || z.removed.includes(i) ? "disabled" : ""} ${!done && z.removed.includes(i) ? `style="visibility:hidden"` : ""}>${esc(q.a[i])}</button>`).join("")}</div>
+  ${tips ? `<p class="note tip" id="tip-note">Rate mit! Der schnellste richtige Tipp bekommt ${coinText(TIP_COINS)}.</p>` : z.phase === "result" && z.tip >= 0 ? `<p class="note tip">${esc(z.players[z.tip].name)} hat am schnellsten richtig mitgeraten: +${coinText(TIP_COINS)}</p>` : ""}`;
 };
 
 // What a dice card does to the coming roll, "" without one
@@ -537,7 +555,8 @@ const show = async (z, g) => {
     $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}${camera}`;
     const seconds = z.buff.slow ? SLOW_TIME : ANSWER_TIME, m = modal(questionHtml(z));
     $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: seconds * 1000, fill: "forwards" });
-    m.querySelectorAll("[data-a]").forEach(b => b.onclick = () => me && s === z && answer(+b.dataset.a));
+    m.querySelectorAll("[data-a]").forEach(b => b.onclick = () => me ? s === z && answer(+b.dataset.a) : mayTip(z) && sendTip(z, +b.dataset.a));
+    if (mayTip(z) && !me) { if (tipShown.key !== tipKey(z)) tipShown = { key: tipKey(z), t0: performance.now() }; markTip(z); }
     if (bot) later(() => { const wrong = [1, 2, 3].filter(i => !z.removed.includes(i)); answer(Math.random() < (z.f[0] === CATEGORIES.length ? .45 : .62) + z.removed.length * .1 - (z.buff.slow ? .15 : 0) ? 0 : wrong[random(wrong.length)]); }, 2500 + random(6500));
     else if (controls(z)) later(() => answer(-1), standIn ? 2000 : seconds * 1000);
   } else if (z.phase === "result") {
@@ -664,7 +683,7 @@ const show = async (z, g) => {
       <div class="acts">${z.out || activePlayers(z.players).length < 2 || (session.mode === "online" && !Net.connected()) ? "" : `<button type="button" class="go" id="rematch">Revanche</button>`}<button type="button" class="secondary" id="to-menu">Zum Menü</button></div>`, "win");
     m.insertAdjacentHTML("afterbegin", Array.from({ length: 36 }, (_, i) => `<i class="conf" style="left:${i * 2.8}%;background:${["#e3b75a", "#f6dc93", "#b98427"][i % 3]};animation-delay:-${(i * .73) % 3.4}s"></i>`).join(""));
     // In a rematch the last player starts
-    if ($("rematch")) $("rematch").onclick = () => { if (s !== z) return; const last = others(z.players, w).sort((a, b) => z.players[a].pos - z.players[b].pos)[0], next = newGame(z.players, last, z.seq); if (session.mode === "online") publish(next); receive(next); };
+    if ($("rematch")) $("rematch").onclick = () => { if (s !== z) return; const last = others(z.players, w).sort((a, b) => z.players[a].pos - z.players[b].pos)[0], next = newGame(z.players, last, z.seq, z.big); if (session.mode === "online") publish(next); receive(next); };
     $("to-menu").onclick = toMenu;
   }
 };
@@ -707,7 +726,7 @@ const canRestart = () => !!s && !!session && !session.waiting && isHost() && !s.
 // Everybody keeps the seat. The number jumps ahead so that a move somebody makes at the same moment does not win against the restart.
 const restart = () => {
   if (!canRestart()) return;
-  const next = newGame(s.players, session.mode === "bot" ? 0 : shuffle(activePlayers(s.players))[0], s.seq + 5);
+  const next = newGame(s.players, session.mode === "bot" ? 0 : shuffle(activePlayers(s.players))[0], s.seq + 5, s.big);
   if (session.mode === "online") publish(next);
   begin(session, next); toast("Neue Partie, alle starten wieder unten");
 };
@@ -757,7 +776,8 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li>Heiliger Karneval Vodka: steht selten im Laden und bringt dich bei einer richtigen Antwort ${VODKA_STEPS} Felder vor.</li>
       <li>Begleiter: Das Krokodil Krokuz und die Bartagame Gunther stehen in jeder Partie auf anderen Feldern. Fischbrötchen und Steppengrille gibt es in einem Laden davor, dort hängt ein Schild mit dem Futter. Jedes Futter gibt es nur einmal pro Partie. Wer einen Begleiter füttert, dem folgt er. ${PETS.map(b => `${b.who} ${b.ability}.`).join(" ")}</li>
       <li>Münzduell: Landest du nach deinem Wurf auf dem Feld eines Gegners, setzt jeder dort ${STAKE} Münzen. Wer weniger hat, setzt alles. Die schnellste richtige Antwort bekommt die Einsätze der anderen. Wer keine Münzen hat, macht nicht mit.</li>
-      <li>Zu dritt oder zu viert: Karten wie „Rundfunkbeitrag“ und „Abgelehnter Antrag“ setzt du gegen einen Mitspieler deiner Wahl ein. Der Passat und Gunther treffen jeden, den du überholst.</li>
+      <li>Ab drei Leuten: Karten wie „Rundfunkbeitrag“ und „Abgelehnter Antrag“ setzt du gegen einen Mitspieler deiner Wahl ein. Der Passat und Gunther treffen jeden, den du überholst.</li>
+      <li>Große Runde: Diesen Schalter gibt es beim Einladen, dann passen bis zu ${SEATS_BIG} Leute in die Lobby. Ab ${BIG_FROM} Leuten gelten dort zwei Zusatzregeln. Rückenwind: Nach jeder richtigen Antwort läufst du ${TAILWIND} Felder mehr, als der Wurf ergibt. Mitraten: Ist jemand anderes dran, tippst du mit, und der schnellste richtige Tipp bekommt ${coinText(TIP_COINS)}. An der Barriere rät niemand mit.</li>
       <li>Ziel: Ganz oben auf dem Berg steht das BAföG-Amt. Wer zuerst ankommt, gibt seinen Antrag ab und gewinnt.</li>
       <li>Barriere: Kurz vor dem Amt bleibt jeder stehen. Ab dem nächsten Zug bekommst du dort eine schwere Frage. Richtig heißt Sieg, falsch heißt zurückrutschen und neu anlaufen.</li>
       <li>Rutschpartie: Auf der roten Steilstrecke zum Amt, gleich nach dem letzten Laden, kostet eine falsche Antwort ${SLIDE_FIELDS} Felder und bis zu ${SLIDE_COINS} Münzen, die der Letzte bekommt. Bist du selbst Letzter, rutschst du nur ${SLIDE_FIELDS_LAST} Feld zurück und behältst deine Münzen. Weiter als bis zum letzten Laden rutscht niemand.</li>
@@ -796,8 +816,7 @@ const showMenu = () => {
 const setAddress = code => { try { history.replaceState(null, "", location.pathname + (code ? "?lobby=" + code : "")); } catch {} };
 const distinctFigs = figs => figs.reduce((a, f) => { while (a.includes(f)) f = (f + 1) % Board.FIGURES.length; return [...a, f]; }, []);
 const adoptSeats = l => { hasLeft = l.map(p => !!p?.gone); awaySince = l.map((p, i) => !p || p.online || p.gone ? 0 : awaySince[i] || Date.now()); };
-const FULL = `Es spielen bereits ${Net?.SEATS ?? 2} Leute. Eröffne einfach eine eigene Lobby.`;
-const taken = m => showNotice(m.running ? "Diese Partie läuft schon" : "Diese Lobby ist schon voll", m.running ? "Ihr könnt nach dieser Partie zusammen eine neue Lobby eröffnen." : FULL);
+const taken = m => showNotice(m.running ? "Diese Partie läuft schon" : "Diese Lobby ist schon voll", m.running ? "Ihr könnt nach dieser Partie zusammen eine neue Lobby eröffnen." : `Es sind schon ${m.seats?.length ?? "alle"} Leute dabei. Eröffne einfach eine eigene Lobby.`);
 const lobbyHandlers = code => ({
   door: m => m.full ? taken(m) : showInvitation(code, m.seats.filter(Boolean)),   // no seat yet: show the invitation
   full: taken,
@@ -857,17 +876,18 @@ let lobbySeats = [];
 const showLobbySeats = seats => {
   const earlier = lobbySeats.filter(Boolean).length; lobbySeats = seats; if (!$("lobby-seats")) return;
   const figs = distinctFigs(seats.filter(Boolean).map(p => p.fig)); let n = 0;
-  $("lobby-seats").innerHTML = Array.from({ length: Net.SEATS }, (_, i) => seats[i]).map((p, i) => p ? `<div class="${p.online ? "" : "away"}" style="--c:${COLORS[i]}">${Board.portrait(figs[n++], i)}<b>${esc(p.name)}</b>${i === session.me ? "<span>du</span>" : p.online ? "" : "<span>offline</span>"}</div>` : `<div class="free"><b>frei</b></div>`).join("");
+  $("lobby-seats").classList.toggle("six", seats.length > SEATS_NORMAL);
+  $("lobby-seats").innerHTML = seats.map((p, i) => p ? `<div class="${p.online ? "" : "away"}" style="--c:${COLORS[i]}">${Board.portrait(figs[n++], i)}<b>${esc(p.name)}</b>${i === session.me ? "<span>du</span>" : p.online ? "" : "<span>offline</span>"}</div>` : `<div class="free"><b>frei</b></div>`).join("");
   const online = seats.filter(p => p?.online).length;
   if (seats.filter(Boolean).length > earlier && earlier) beep(660, 880);
   if (session.me === 0) {
-    $("start-lobby").hidden = online < 2; $("start-lobby").textContent = `Zu ${["zweit", "dritt", "viert"][online - 2]} starten`; $("share-link")?.classList.replace(online < 2 ? "secondary" : "go", online < 2 ? "go" : "secondary");
-    if (!$("trouble")) document.querySelector(".waiting").textContent = online < 2 ? "Warte auf deine Freunde" : online < Net.SEATS ? "Es können noch mehr mitspielen" : "Alle Plätze sind besetzt";
+    $("start-lobby").hidden = online < 2; $("start-lobby").textContent = `Zu ${["zweit", "dritt", "viert", "fünft", "sechst"][online - 2]} starten`; $("share-link")?.classList.replace(online < 2 ? "secondary" : "go", online < 2 ? "go" : "secondary");
+    if (!$("trouble")) document.querySelector(".waiting").textContent = online < 2 ? "Warte auf deine Freunde" : online < seats.length ? "Es können noch mehr mitspielen" : "Alle Plätze sind besetzt";
   } else { $("trouble")?.remove(); document.querySelector(".waiting").textContent = seats[0]?.online ? `Gleich geht es los. ${seats[0].name} startet die Partie` : "Verbindung wird aufgebaut"; }
 };
 const showWaitingRoom = (code, seats) => {
   const link = Net.link(code), host = session.me === 0; lobbySeats = [];
-  modal(`<h2>${host ? "Lade deine Freunde ein" : "Du bist dabei"}</h2>${host ? `<p>Schick ihnen diesen Link. Ihr könnt zu zweit, zu dritt oder zu viert spielen, ohne Anmeldung.</p>
+  modal(`<h2>${host ? "Lade deine Freunde ein" : "Du bist dabei"}</h2>${host ? `<p>Schick ihnen diesen Link. ${seats.length > SEATS_NORMAL ? `Große Runde: Bis zu ${SEATS_BIG} Leute passen rein. Ab ${BIG_FROM} gelten Rückenwind und Mitraten.` : "Ihr könnt zu zweit, zu dritt oder zu viert spielen."} Ohne Anmeldung.</p>
     <div class="link"><input id="link-field" readonly value="${esc(link)}" aria-label="Einladungslink"><button type="button" class="secondary" id="copy-link">Kopieren</button></div>
     ${navigator.share ? `<button type="button" class="go" id="share-link">Link teilen</button>` : ""}` : ""}
     <div class="lobby-seats" id="lobby-seats"></div>
@@ -877,10 +897,10 @@ const showWaitingRoom = (code, seats) => {
     $("link-field").onclick = e => e.target.select();
     $("copy-link").onclick = async () => { try { await navigator.clipboard.writeText(link); } catch { $("link-field").select(); document.execCommand("copy"); } $("copy-link").textContent = "Kopiert"; };
     if ($("share-link")) $("share-link").onclick = () => navigator.share({ title: "Quizparty", text: "Spiel mit mir Quizparty!", url: link }).catch(() => {});
-    $("start-lobby").onclick = () => Net.begin(seats => {
+    $("start-lobby").onclick = () => { const big = lobbySeats.length > SEATS_NORMAL; Net.begin(seats => {
       const figs = distinctFigs(seats.map(p => p.fig)), names = seats.map((p, i) => { const n = seats.slice(0, i).filter(v => v.name === p.name).length; return n ? `${p.name.slice(0, 14)} ${n + 1}` : p.name; });
-      return newGame(seats.map((_, i) => ({ name: names[i], fig: figs[i] })), random(seats.length));
-    }) || toast("Gerade ist sonst niemand verbunden.");
+      return newGame(seats.map((_, i) => ({ name: names[i], fig: figs[i] })), random(seats.length), 0, big && seats.length >= BIG_FROM);
+    }) || toast("Gerade ist sonst niemand verbunden."); };
   }
   // The host keeps seeing "Lobby wird geöffnet" until the link can really be reached
   if (host && seats.filter(Boolean).length < 2) { const w = document.querySelector(".waiting").textContent; showLobbySeats(seats); document.querySelector(".waiting").textContent = w; } else showLobbySeats(seats);
@@ -901,11 +921,13 @@ const showInvitation = (code, present) => {
 const showOnline = () => {
   const o = $("online");
   if (!Net) return void (o.innerHTML = `<p class="note">Dein Browser unterstützt keine direkten Verbindungen. Öffne die Seite in einem anderen Browser, um mit Freunden zu spielen.</p>`);
-  o.innerHTML = `<div class="menu" style="display:grid;gap:12px"><button type="button" class="go" id="create-lobby">Einladungslink erstellen</button><p class="note">Ihr könnt zu zweit, zu dritt oder zu viert spielen. Deine Freunde brauchen kein Konto, sie öffnen nur den Link, auch am Handy.</p></div>`;
+  o.innerHTML = `<div class="menu" style="display:grid;gap:12px"><div class="modes sizes" role="group" aria-label="Größe der Runde">${[[false, "Normale Runde", `2 bis ${SEATS_NORMAL} Leute`], [true, "Große Runde", `${BIG_FROM} bis ${SEATS_BIG} Leute`]].map(([big, t, n]) => `<button type="button" data-big="${big}" aria-pressed="${!!menu.big === big}">${t}<small>${n}</small></button>`).join("")}</div>
+    <button type="button" class="go" id="create-lobby">Einladungslink erstellen</button><p class="note">${menu.big ? "Mit Rückenwind beim Würfeln, und wer nicht dran ist, rät mit. So wird es auch mit vielen nicht zäh." : "Ihr könnt zu zweit, zu dritt oder zu viert spielen."} Deine Freunde brauchen kein Konto, sie öffnen nur den Link, auch am Handy.</p></div>`;
+  o.querySelectorAll("[data-big]").forEach(b => b.onclick = () => { menu.big = b.dataset.big === "true"; writeStore(localStorage, "qp-menu", menu); showOnline(); });
   $("create-lobby").onclick = async () => {
     $("create-lobby").disabled = true;
     try {
-      const code = Net.create(), p = playerFrom(0);
+      const code = Net.create(menu.big ? SEATS_BIG : SEATS_NORMAL), p = playerFrom(0);
       setAddress(code); await questionsReady; await Net.enter(code, lobbyHandlers(code)); Net.takeSeat(p);
     } catch { if ($("create-lobby")) $("create-lobby").disabled = false; toast("Die Lobby konnte nicht eröffnet werden. Versuch es noch einmal."); }
   };
