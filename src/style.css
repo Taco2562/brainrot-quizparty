@@ -28,13 +28,15 @@ button:disabled{cursor:default}
 #waves0{animation:w-swell 7s steps(64) infinite alternate}#waves1{animation:w-swell 9s steps(80) -4s infinite alternate-reverse}
 #surf0{animation:w-surf 4.4s steps(28) infinite}#surf1{animation:w-surf 4.4s steps(28) -2.2s infinite}
 .piece .body{transform-box:fill-box;transform-origin:50% 100%}.piece.on .body{animation:p-bounce .62s ease-in-out infinite alternate}#pet0 .body,#pet1 .body{animation:p-bounce 1.1s ease-in-out infinite alternate}
+.piece .grow{transition:transform .25s ease-out}.piece.walking .grow{transform:scale(1.25)}.piece .ring{opacity:0;transition:opacity .25s}.piece.walking .ring{opacity:1}.piece.walking .ring ellipse{animation:p-ring .7s ease-in-out infinite alternate}
+@keyframes p-ring{from{transform:scale(.9)}to{transform:scale(1.25)}}
 @keyframes b-bob{from{transform:translateY(-3px) rotate(-3deg)}to{transform:translateY(3px) rotate(3deg)}}@keyframes b-drift{from{transform:translateX(-16px)}to{transform:translateX(16px)}}
 @keyframes w-swell{from{transform:translate(-16px,-5px);opacity:.45}to{transform:translate(16px,6px);opacity:1}}@keyframes w-surf{0%,to{transform:translateY(-3px);opacity:.15}50%{transform:translateY(3px);opacity:1}}
 @keyframes p-bounce{from{transform:scale(1.03,.97)}to{transform:scale(.98,1.04)}}
 @keyframes b-spin{to{transform:rotate(360deg)}}@keyframes b-smoke{0%{transform:translate(0,4px);opacity:0}30%{opacity:.55}to{transform:translate(12px,-20px);opacity:0}}@keyframes b-glow{from{opacity:.55}to{opacity:1}}
 #board:has(~#modal:not([hidden])) :is(#motion *,#water *,.body){animation-play-state:paused}
 .turn{animation:turn 1.6s ease-in-out infinite alternate}@keyframes turn{from{transform:scaleX(1)}to{transform:scaleX(-1)}}
-@media(prefers-reduced-motion:reduce){#motion *,#water *,.piece .body,.turn{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#motion *,#water *,.piece .body,.piece .ring ellipse,.turn{animation:none!important}.piece .grow,.piece .ring{transition:none}}
 
 #hud{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;pointer-events:none}
 .pl{display:flex;align-items:center;gap:8px;background:#3f3857;border-radius:14px;padding:6px 14px 6px 6px;border:3px solid var(--line);max-width:48%;opacity:.86}

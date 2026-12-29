@@ -11,7 +11,7 @@ const Board = (() => {
   const r1 = v => Math.round(v * 10) / 10, px = (x, y) => `translate(${r1(x)}px,${r1(y)}px)`;
 
   let pets = [], positions = [0, 0], figs = [0, 1], missing = [], mapView = false, focus = 0, active = false;
-  let size, cam = null, moving = [], walkId = 0, manual = false, closeUp = false;
+  let size, cam = null, moving = [], walkId = 0, manual = false, walking = false;
   const spot = p => { const i = Math.min(GOAL - 1, Math.floor(p)), t = p - i, a = points[i], b = points[i + 1]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 26]; };
 
   // Where every figure and pet stands for the given positions: { id: [x, y] }
@@ -40,7 +40,7 @@ const Board = (() => {
   const piece = (id, art) => `<svg id="${id}" class="piece" viewBox="-60 -130 120 150">${art}</svg>`;
   const setFigures = f => {
     figs = f; if (positions.length !== f.length) positions = f.map(() => 0);
-    pieces.innerHTML = f.map((n, i) => piece("pawn" + i, `<ellipse cx="8" cy="3" rx="32" ry="11" fill="#1c1408" opacity=".4"/><ellipse rx="29" ry="10" fill="${COLORS[i]}" stroke="#e3b75a" stroke-width="3"/><g transform="translate(0 2)scale(.72)"><g class="body">${FIGURES[n].icon}</g></g>`)).join("")
+    pieces.innerHTML = f.map((n, i) => piece("pawn" + i, `<g class="ring"><ellipse rx="58" ry="22" fill="${COLORS[i]}" fill-opacity=".45" stroke="#fff" stroke-width="5"/></g><g class="grow"><ellipse cx="8" cy="3" rx="32" ry="11" fill="#1c1408" opacity=".4"/><ellipse rx="29" ry="10" fill="${COLORS[i]}" stroke="#e3b75a" stroke-width="3"/><g transform="translate(0 2)scale(.72)"><g class="body">${FIGURES[n].icon}</g></g></g>`)).join("")
       + PET_ART.map((t, n) => piece("pet" + n, `<ellipse cx="6" cy="0" rx="${n ? 42 : 32}" ry="${n ? 5 : 7}" fill="#1c1408" opacity=".35"/><g class="body"><g transform="scale(${t.k})">${t.svg}</g></g><g class="hunger" transform="translate(0 ${n ? 26 : -4})"><path d="M-4-80 2-88H-8Q-20-88-20-100T-8-112H12Q24-112 24-100T12-88H8Z" fill="#fffaf0" stroke="#e3b75a" stroke-width="2"/><g transform="translate(-10 -112)" ${foodIcon(n)}</g></g>`)).join("");
     setPets(pets);
   };
@@ -51,7 +51,6 @@ const Board = (() => {
   const isPortrait = () => size[0] / Math.max(1, size[1]) < 1.25;
   const target = (at = spot(positions[focus] ?? positions[0])) => {
     const [w, h] = size, a = w / h;
-    if (active && closeUp && !mapView && !isPortrait()) { const bw = Math.max(760, 430 * a); return [at[0] - bw / 2, at[1] - bw / a * .58, bw]; }   // close to whoever walks
     if (!active || mapView || !isPortrait()) {
       // With three or four players a whole row of players covers the top, which must not hide the board
       if (active && figs.length > 2) { const q = Math.min(.3, 88 / h), bh = Math.max(MAP[2] / a, MAP[3] / (1 - q)); return [MAP[0] - bh * a / 2, MAP[1] - q * bh - (bh * (1 - q) - MAP[3]) / 2, bh * a]; }
@@ -77,17 +76,22 @@ const Board = (() => {
   };
   new ResizeObserver(() => { measure(); halt(); manual = false; setCam(target()); }).observe(root);
 
+  // Whoever walks grows a little and stands in a pulsing ring, -1 = nobody
+  let ringTimer;
+  const highlight = i => { clearTimeout(ringTimer); figs.forEach((_, k) => $("pawn" + k)?.classList.toggle("walking", k === i)); };
+
   // The whole walk is worked out in advance and handed to the browser as one animation
   const walk = (i, to, tick) => new Promise(done => {
     const id = ++walkId, from = positions[i], duration = Math.min(2400, 330 * Math.abs(to - from));
     let c = cam;
-    const arrive = () => { halt(); positions[i] = to; draw(); setCam(c); closeUp = false; panCamera(); };
+    const arrive = () => { halt(); positions[i] = to; draw(); setCam(c); walking = false; panCamera(); ringTimer = setTimeout(() => highlight(-1), reducedMotion.matches ? 1500 : 700); };
+    highlight(i);
     if (reducedMotion.matches || document.hidden || !duration) { arrive(); return done(); }
-    halt(); manual = false; closeUp = true;
-    const n = Math.round(duration / 1000 * 60), frames = {}, camera = [], follow = !mapView, ease = isPortrait() ? .14 : .07, z = [];
+    halt(); manual = false; walking = true;
+    const n = Math.round(duration / 1000 * 60), frames = {}, camera = [], follow = !mapView && isPortrait(), z = [];   // only a phone held upright shows a part of the map and has to follow
     for (let f = 0; f <= n; f++) {
       const at = [...positions]; at[i] = from + (to - from) * f / n;
-      if (follow) { const goal = target(spot(at[focus])); c = c.map((v, k) => v + (goal[k] - v) * ease); }
+      if (follow) { const goal = target(spot(at[focus])); c = c.map((v, k) => v + (goal[k] - v) * .14); }
       if (f % 2 && f < n) continue;   // a point every 33 ms is enough, the browser fills in the rest
       const all = layout(at); z.push(all);
       for (const k in all) (frames[k] ??= []).push({ transform: px(...all[k]), offset: f / n });
@@ -146,7 +150,7 @@ const Board = (() => {
   };
   const zoomAt = (x, y, factor) => { const [wx, wy] = toWorld(x, y), width = clamp(cam[2] * factor, 260, Math.max(1500, 900 * size[0] / size[1])), k = width / cam[2]; look(wx - (wx - cam[0]) * k, wy - (wy - cam[1]) * k, width); };
   // While a figure walks the camera belongs to the game
-  const busy = () => !active || closeUp;
+  const busy = () => !active || walking;
   root.addEventListener("wheel", e => { e.preventDefault(); if (!busy()) zoomAt(e.clientX, e.clientY, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * .0022)); }, { passive: false });
   root.addEventListener("pointerdown", e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); try { root.setPointerCapture(e.pointerId); } catch {} });
   root.addEventListener("pointermove", e => {
@@ -167,8 +171,8 @@ const Board = (() => {
     FIGURES, portrait, petArt, petFace, setPets, petSpot: i => petSpots[i], setGate, setFigures, walk,
     isPortrait() { measure(); return isPortrait(); },
     setScenery({ sea, waves, surf, land, objects, motion }) { $("land").innerHTML = land; $("sea").innerHTML = sea; waves.forEach((w, i) => { $("waves" + i).innerHTML = w; $("surf" + i).innerHTML = surf[i]; }); $("motion").innerHTML = motion; Plants.grow(objects); },
-    setPositions(o, w = []) { walkId++; closeUp = false; halt(); positions = [...o]; setHidden(w); },
-    setHidden,
+    setPositions(o, w = []) { walkId++; walking = false; halt(); positions = [...o]; setHidden(w); },
+    setHidden, highlight,
     // Short text that rises above a figure, e.g. "+3"
     shout(i, text, color) {
       const [x, y] = spot(positions[i]), t = document.createElement("div");
