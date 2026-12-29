@@ -19,6 +19,31 @@ const positions = players => players.map(p => p.pos), money = players => players
   assert(card("Passat, linke Spur").canUse(player(3), player(5)) && !card("Passat, linke Spur").canUse(player(5), player(5)));
 }
 
+// ---------- University cards ----------
+{
+  const me = player(10), other = player(20);
+  card("Abgelehnter Antrag").run(me, other, {}); assert.deepEqual([other.pos, other.coins], [15, 11]);
+  other.pos = 2; card("Abgelehnter Antrag").run(me, other, {}); assert.equal(other.pos, 0); assert(!card("Abgelehnter Antrag").canUse(me, other));
+  assert(card("Uni-Website").canUse(me, other)); assert(!card("Uni-Website").canUse(me, { ...other, skipped: true }));   // nobody misses two turns in a row
+
+  const game = read("game.js"), state = {}; let committed, chance = 0;
+  const [startTurn, playCard] = new Function("s", "commit", "Math", `${read("cards.js")} let hasLeft = [], turnTimer = 0; const offerCategories = () => [0, 1, 2];
+    ${between(game, "const activePlayers =", "const nextPlayer =")} ${between(game, "const advance =", "const diceCount")} ${between(game, "const victimsFor =", "const nextTurn =")}
+    ${between(game, "const startTurn =", "// ---------- Duel on")} return [startTurn, playCard];`)(state, z => { committed = z; Object.assign(state, z); }, Object.assign(Object.create(Math), { random: () => chance, max: Math.max, min: Math.min, ceil: Math.ceil, floor: Math.floor }));
+  Object.assign(state, { turn: 0, pets: [{ field: 20, who: 0 }, { field: 30, who: 1 }], buff: {} });
+  startTurn([player(1), { ...player(9), website: true, leaps: 2 }], 1);
+  assert.deepEqual([committed.phase, committed.turn, committed.players[1].skipped, committed.players[1].leaps], ["skip", 1, true, 2]);    // jumps are kept for later
+  startTurn(committed.players, 1);
+  assert.deepEqual([committed.phase, committed.move.kind, committed.before, positions(committed.players), committed.players[1].leaps, committed.players[1].skipped], ["move", "card", [1, 9], [1, 11], 1, false]);
+  chance = .9; startTurn([player(1), { ...player(9), website: true }], 1);
+  assert.deepEqual([committed.phase, committed.buff, committed.players[1].website], ["choose", { slow: true }, false]);
+  startTurn([player(1), { ...player(48), leaps: 1 }], 1); assert.equal(committed.phase, "choose");                                        // no jump past the barrier
+
+  Object.assign(state, { turn: 0, phase: "choose", used: false, buff: {}, players: [player(10, 6, [CARDS.indexOf(card("Abgelehnter Antrag")), CARDS.indexOf(card("Abgelehnter Antrag"))]), { ...player(20), shield: true }] });
+  playCard(0, 1); assert.deepEqual([committed.blocked, committed.players[1].pos, committed.players[1].shield], [true, 20, false]);        // matcha latte takes one hit
+  Object.assign(state, { phase: "choose", used: false }); playCard(0, 1); assert.deepEqual([committed.blocked, committed.players[1].pos], [false, 15]);
+}
+
 // ---------- Single events ----------
 {
   const a = player(), b = player(20);

@@ -19,7 +19,7 @@ const steps = {
     choose(p.pos >= GATE ? CATEGORIES.length : s.offer[0]);
   },
   question() {
-    const chance = (s.f[0] === CATEGORIES.length ? knowledge - .2 : knowledge) + s.removed.length * .12;
+    const chance = (s.f[0] === CATEGORIES.length ? knowledge - .2 : knowledge) + s.removed.length * .12 - (s.buff.slow ? .1 : 0);
     answer(Math.random() < chance ? 0 : [1, 2, 3].find(i => !s.removed.includes(i)));
   },
   result() {
@@ -28,7 +28,7 @@ const steps = {
     if (s.buff.vodka) return vodkaMove();
     commit({ phase: "ready-to-roll", move: { who: s.turn, kind: "question", rest: 0, stopped: false } });
   },
-  slide: () => nextTurn(),
+  slide: () => nextTurn(), skip: () => nextTurn(),
   "ready-to-roll": () => rollDie(), roll: () => afterMove(), move: () => afterMove(), field: () => afterField(),
   shop(p) {
     const food = s.foods.filter(i => PETS[i].food.price <= p.coins);

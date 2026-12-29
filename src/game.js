@@ -61,7 +61,7 @@ const placePets = () => {
   const a = fields[0], b = fields.find(f => Math.abs(f - a) > 2 && Math.hypot(Board.petSpot(f)[0] - Board.petSpot(a)[0], Board.petSpot(f)[1] - Board.petSpot(a)[1]) > 90);
   return [a, b].map(field => { const shopsBefore = SHOPS.map(l => l[0]).filter(l => l < field); return { field, shop: shopsBefore[random(shopsBefore.length)], who: -1 }; });
 };
-const newGame = (people, turn, seq = 0) => ({ seq: seq + 1, n: Math.random(), phase: "choose", turn, offer: offerCategories(), gone: [], buff: {}, used: false, since: 0, pets: placePets(), estimate: null, between: false, stakes: people.map(() => 0), duelists: people.map((_, i) => i), players: people.map(p => ({ name: p.name, fig: p.fig, out: !!p.out, pos: 0, ok: 0, total: 0, coins: START_COINS, cards: [], slowed: false, food: [false, false] })) });
+const newGame = (people, turn, seq = 0) => ({ seq: seq + 1, n: Math.random(), phase: "choose", turn, offer: offerCategories(), gone: [], buff: {}, used: false, since: 0, pets: placePets(), estimate: null, between: false, stakes: people.map(() => 0), duelists: people.map((_, i) => i), players: people.map(p => ({ name: p.name, fig: p.fig, out: !!p.out, pos: 0, ok: 0, total: 0, coins: START_COINS, cards: [], slowed: false, leaps: 0, website: false, skipped: false, shield: false, food: [false, false] })) });
 // Who has to act: when rolling, in a shop or at a pet this can also be the other player after a duel
 const actor = z => ["ready-to-roll", "shop", "pet", "fed"].includes(z.phase) ? z.move.who : z.turn;
 // Two to four people play online. hasLeft: has left the game, awaySince: when the connection was lost (0 = connected)
@@ -80,8 +80,8 @@ const isMe = z => session.mode === "local" || (session.mode === "bot" ? actor(z)
 const validate = z => {
   try {
     const isInt = (v, max) => Number.isInteger(v) && v >= 0 && v <= max, number = z?.players?.length;
-    if (!z || !isInt(z.seq, 1e9) || !["choose", "question", "result", "slide", "ready-to-roll", "roll", "move", "field", "shop", "pet", "fed", "card", "duel", "duel-end", "play-card", "end"].includes(z.phase) || !(number >= 2 && number <= 4) || !isInt(z.turn, number - 1)) return null;
-    if (!z.players.every(p => typeof p.name === "string" && isInt(p.fig, Board.FIGURES.length - 1) && isInt(p.pos, GOAL) && isInt(p.ok, 999) && isInt(p.total, 999) && isInt(p.coins, 9999) && Array.isArray(p.cards) && p.cards.length <= MAX_CARDS && p.cards.every(k => isInt(k, CARDS.length - 1)))) return null;
+    if (!z || !isInt(z.seq, 1e9) || !["choose", "question", "result", "skip", "slide", "ready-to-roll", "roll", "move", "field", "shop", "pet", "fed", "card", "duel", "duel-end", "play-card", "end"].includes(z.phase) || !(number >= 2 && number <= 4) || !isInt(z.turn, number - 1)) return null;
+    if (!z.players.every(p => typeof p.name === "string" && isInt(p.fig, Board.FIGURES.length - 1) && isInt(p.pos, GOAL) && isInt(p.ok, 999) && isInt(p.total, 999) && isInt(p.coins, 9999) && isInt(p.leaps ?? 0, LEAPS_LATER) && Array.isArray(p.cards) && p.cards.length <= MAX_CARDS && p.cards.every(k => isInt(k, CARDS.length - 1)))) return null;
     if (!isInt(z.since, 9999) || z.stakes.length !== number || !(Array.isArray(z.duelists) && z.duelists.length && z.duelists.every((i, n) => isInt(i, number - 1) && z.duelists.indexOf(i) === n)) || !z.stakes.every(n => isInt(n, STAKE)) || z.pets.length !== PETS.length || !z.pets.every(b => Board.petSpot(b.field) && SHOPS.some(l => l[0] === b.shop) && (b.who === -1 || isInt(b.who, number - 1))) || !z.players.every(p => p.food.length === PETS.length) || !(z.estimate === null || isInt(z.estimate, ESTIMATES.length - 1))) return null;
     if (!z.buff || typeof z.buff !== "object") return null;
     if (z.offer?.length !== 3 || !z.offer.every(k => isInt(k, CATEGORIES.length - 1)) || !Array.isArray(z.gone)) return null;
@@ -277,15 +277,26 @@ const playCard = (slot, victim) => {
   const sp = structuredClone(s.players), before = sp.map(p => p.pos), buff = { ...s.buff }, [k] = sp[s.turn].cards.splice(slot, 1);
   if (k === undefined) return;
   if (CARDS[k].whom && !sp[victim]) victim = victimsFor(s, k)[0];
-  CARDS[k].run(sp[s.turn], sp[victim], buff);
-  commit({ phase: "play-card", card: k, victim: CARDS[k].whom ? victim : -1, move: CARDS[k].move ? advance(sp, s.turn, CARDS[k].move, "card") : null, players: sp, before, buff, used: true });
+  const blocked = !!CARDS[k].whom && !!sp[victim].shield;   // the matcha latte takes the hit
+  if (blocked) sp[victim].shield = false; else CARDS[k].run(sp[s.turn], sp[victim], buff);
+  commit({ phase: "play-card", card: k, blocked, victim: CARDS[k].whom ? victim : -1, move: CARDS[k].move ? advance(sp, s.turn, CARDS[k].move, "card") : null, players: sp, before, buff, used: true });
 };
 const nextTurn = (sp = s.players) => {
   const w = sp.findIndex(p => p.pos >= GOAL);
   if (w >= 0) commit({ phase: "end", winner: w, players: sp });
   // The estimate round comes between two turns, afterwards the next player continues as usual
   else if (!s.between && estimateDue()) commit({ phase: "card", ev: ESTIMATE_ROUND, duelists: activePlayers(sp), turn: nextPlayer(sp, s.turn), between: true, buff: {}, used: false, players: sp, ...drawEstimate() });
-  else commit({ phase: "choose", turn: s.between && activePlayers(sp).includes(s.turn) ? s.turn : nextPlayer(sp, s.turn), between: false, estimate: null, offer: offerCategories(), buff: {}, used: false, players: sp });
+  else startTurn(sp, s.between && activePlayers(sp).includes(s.turn) ? s.turn : nextPlayer(sp, s.turn));
+};
+// The broken website and the jumps from the maths card act before the player may do anything
+const startTurn = (players, turn) => {
+  const sp = structuredClone(players), p = sp[turn], down = !!p.website && Math.random() < WEBSITE_DOWN;
+  const fresh = { turn, between: false, estimate: null, offer: offerCategories(), buff: p.website && !down ? { slow: true } : {}, used: false, players: sp };
+  p.website = false; p.skipped = down;   // whoever has just missed a turn cannot be hit again before the next one
+  if (down) return commit({ ...fresh, phase: "skip" });
+  if (!p.leaps || p.pos >= GATE) return commit({ ...fresh, phase: "choose" });
+  const before = sp.map(p => p.pos);
+  p.leaps--; commit({ ...fresh, phase: "move", before, move: { ...advance(sp, turn, LEAP_FIELDS, "card"), leap: true } });
 };
 
 // ---------- Duel on green fields: everybody answers at the same time ----------
@@ -423,7 +434,7 @@ let toastTimer;
 const toast = t => { $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600); };
 const hud = (z, before) => {
   $("hud").classList.toggle("crowd", isCrowd(z));
-  $("hud").innerHTML = z.players.map((p, i) => { if (p.out || hasLeft[i]) return ""; const rest = GOAL - (before ? before[i] : p.pos); return `<div class="pl ${actor(z) === i && z.phase !== "end" ? "on" : ""} ${awaySince[i] ? "away" : ""}" style="--c:${COLORS[i]}">${Board.portrait(p.fig, i)}<div><b>${esc(p.name)}</b><span>${COIN}<strong>${p.coins}</strong> ${awaySince[i] ? `<span class="offline">offline</span>` : rest ? `noch ${rest}<span class="long"> Felder</span>` : "im Ziel"}</span>${p.cards.length || p.slowed || p.food.some(Boolean) || z.pets.some(b => b.who === i) ? `<div class="minis">${PETS.map((b, n) => (z.pets[n].who === i ? `<i class="pet" title="${b.who} folgt ${esc(p.name)}">${Board.petFace[n]}</i>` : "") + (p.food[n] ? `<i style="--k:${b.food.color}" title="${b.food.name}">${iconSvg(b.food.icon)}</i>` : "")).join("")}${p.cards.map(k => `<i style="--k:${CARDS[k].color}" title="${CARDS[k].name}">${iconSvg(CARDS[k].icon)}</i>`).join("")}${p.slowed ? "<em>klebt fest</em>" : ""}</div>` : ""}</div></div>`; }).join("");
+  $("hud").innerHTML = z.players.map((p, i) => { if (p.out || hasLeft[i]) return ""; const rest = GOAL - (before ? before[i] : p.pos); return `<div class="pl ${actor(z) === i && z.phase !== "end" ? "on" : ""} ${awaySince[i] ? "away" : ""}" style="--c:${COLORS[i]}">${Board.portrait(p.fig, i)}<div><b>${esc(p.name)}</b><span>${COIN}<strong>${p.coins}</strong> ${awaySince[i] ? `<span class="offline">offline</span>` : rest ? `noch ${rest}<span class="long"> Felder</span>` : "im Ziel"}</span>${p.cards.length || p.slowed || p.leaps || p.website || p.shield || p.food.some(Boolean) || z.pets.some(b => b.who === i) ? `<div class="minis">${PETS.map((b, n) => (z.pets[n].who === i ? `<i class="pet" title="${b.who} folgt ${esc(p.name)}">${Board.petFace[n]}</i>` : "") + (p.food[n] ? `<i style="--k:${b.food.color}" title="${b.food.name}">${iconSvg(b.food.icon)}</i>` : "")).join("")}${p.cards.map(k => `<i style="--k:${CARDS[k].color}" title="${CARDS[k].name}">${iconSvg(CARDS[k].icon)}</i>`).join("")}${p.slowed ? "<em>klebt fest</em>" : ""}${p.leaps ? `<em>Mathe ×${p.leaps}</em>` : ""}${p.website ? "<em>lädt …</em>" : ""}${p.shield ? "<em>Matcha</em>" : ""}</div>` : ""}</div></div>`; }).join("");
 };
 const dieSvg = n => { const p = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]; return `<svg viewBox="0 0 100 100" role="img" aria-label="Würfel zeigt ${n}"><rect x="5" y="8" width="90" height="90" rx="20" fill="#cbb98c" stroke="#2b2230" stroke-width="5"/><rect x="5" y="3" width="90" height="90" rx="20" fill="#fffdf4" stroke="#2b2230" stroke-width="5"/>${p.map(i => `<circle cx="${26 + (i % 3) * 24}" cy="${24 + Math.floor(i / 3) * 24}" r="8.5" fill="${n === 1 ? "#d14b4b" : "#2b2230"}"/>`).join("")}</svg>`; };
 const cardHtml = (k, extra = "") => `<div class="play-card ${k.rare ? "rare" : ""}" style="--k:${k.color || "#1f5a43"}">${k.art || iconSvg(k.icon)}<b>${k.name.replace("ersatz", "&shy;ersatz")}</b><p>${k.text}</p>${extra}</div>`;
@@ -467,7 +478,7 @@ const show = async (z, g) => {
   if (z.phase === "choose") {
     const atGate = z.players[z.turn].pos >= GATE;
     modal(""); Board.setFocus(z.turn);
-    $("dock").innerHTML = `<p class="big">${session.mode === "local" || !me ? atGate ? `${name} steht vor der Barriere. Richtig heißt Sieg!` : `${name} wählt eine Kategorie` : atGate ? "Du stehst vor der Barriere. Richtig heißt Sieg!" : "Wähle deine Kategorie"}</p>${warning}<div class="cats ${atGate ? "single" : ""}">${atGate ? `<button type="button" class="cat" data-k="${CATEGORIES.length}" style="--k:${BARRIER.color}" ${me ? "" : "disabled"}>${iconSvg("M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3")}<span>Schwere Frage beantworten</span></button>` : z.offer.map(k => `<button type="button" class="cat" data-k="${k}" style="--k:${CATEGORIES[k].color}" ${me ? "" : "disabled"}>${icon(CATEGORIES[k])}<span>${esc(CATEGORIES[k].name)}</span></button>`).join("")}</div>${z.players[z.turn].cards.length && !z.used ? `<div class="hand"><span>Karte vorher einsetzen:</span>${z.players[z.turn].cards.map((k, i) => `<button type="button" data-h="${i}" style="--k:${CARDS[k].color}" ${me ? "" : "disabled"}>${iconSvg(CARDS[k].icon)}${CARDS[k].name}</button>`).join("")}</div>` : ""}`;
+    $("dock").innerHTML = `<p class="big">${session.mode === "local" || !me ? atGate ? `${name} steht vor der Barriere. Richtig heißt Sieg!` : `${name} wählt eine Kategorie` : atGate ? "Du stehst vor der Barriere. Richtig heißt Sieg!" : "Wähle deine Kategorie"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: gleich nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}<div class="cats ${atGate ? "single" : ""}">${atGate ? `<button type="button" class="cat" data-k="${CATEGORIES.length}" style="--k:${BARRIER.color}" ${me ? "" : "disabled"}>${iconSvg("M5 10h14v10H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3")}<span>Schwere Frage beantworten</span></button>` : z.offer.map(k => `<button type="button" class="cat" data-k="${k}" style="--k:${CATEGORIES[k].color}" ${me ? "" : "disabled"}>${icon(CATEGORIES[k])}<span>${esc(CATEGORIES[k].name)}</span></button>`).join("")}</div>${z.players[z.turn].cards.length && !z.used ? `<div class="hand"><span>Karte vorher einsetzen:</span>${z.players[z.turn].cards.map((k, i) => `<button type="button" data-h="${i}" style="--k:${CARDS[k].color}" ${me ? "" : "disabled"}>${iconSvg(CARDS[k].icon)}${CARDS[k].name}</button>`).join("")}</div>` : ""}`;
     $("dock").querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
       if (!me || s !== z) return;
       const k = CARDS[z.players[z.turn].cards[+b.dataset.h]], works = usable(z, +b.dataset.h), choices = k.whom ? victimsFor(z, CARDS.indexOf(k)) : [];
@@ -479,18 +490,25 @@ const show = async (z, g) => {
     if (bot) later(() => cards.length && !z.used && Math.random() < .7 ? playCard(cards[0]) : choose(atGate ? CATEGORIES.length : z.offer[random(3)]), 1500);
     if (standIn) { $("dock").querySelector(".big").innerHTML = `${name} ist nicht da, der Zug wird übersprungen`; later(nextTurn, 2000); }
   } else if (z.phase === "question") {
-    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${warning}`;
-    const m = modal(questionHtml(z));
-    $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ANSWER_TIME * 1000, fill: "forwards" });
+    $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? "Richtig öffnet die Barriere zum BAföG-Amt" : z.buff.vodka ? `Richtig heißt ${VODKA_STEPS} Felder vor` : z.buff.bump ? "Richtig heißt würfeln und rempeln" : rollNote(z) || "Richtige Antwort heißt würfeln"}</p>${z.buff.slow ? `<p class="slope">Die Uni-Website lädt langsam: nur ${SLOW_TIME} Sekunden Zeit</p>` : ""}${warning}`;
+    const seconds = z.buff.slow ? SLOW_TIME : ANSWER_TIME, m = modal(questionHtml(z));
+    $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: seconds * 1000, fill: "forwards" });
     m.querySelectorAll("[data-a]").forEach(b => b.onclick = () => me && s === z && answer(+b.dataset.a));
-    if (bot) later(() => { const wrong = [1, 2, 3].filter(i => !z.removed.includes(i)); answer(Math.random() < (z.f[0] === CATEGORIES.length ? .45 : .62) + z.removed.length * .1 ? 0 : wrong[random(wrong.length)]); }, 2500 + random(6500));
-    else if (controls(z)) later(() => answer(-1), standIn ? 2000 : ANSWER_TIME * 1000);
+    if (bot) later(() => { const wrong = [1, 2, 3].filter(i => !z.removed.includes(i)); answer(Math.random() < (z.f[0] === CATEGORIES.length ? .45 : .62) + z.removed.length * .1 - (z.buff.slow ? .15 : 0) ? 0 : wrong[random(wrong.length)]); }, 2500 + random(6500));
+    else if (controls(z)) later(() => answer(-1), standIn ? 2000 : seconds * 1000);
   } else if (z.phase === "result") {
     modal(questionHtml(z)); z.guess === 0 ? beep(523, 659, 784) : beep(300, 220);
     $("dock").innerHTML = `<p class="big">${z.f[0] === CATEGORIES.length ? (z.guess === 0 ? "Die Barriere öffnet sich!" : "Die Barriere bleibt zu") : z.guess === 0 && z.buff.vodka ? `Der Vodka wirkt: ${name} läuft ${VODKA_STEPS} Felder vor` : z.guess === 0 ? `${name} darf würfeln` : `${name} bleibt stehen`}</p>`;
     await pause(z.guess === 0 ? 1400 : 2800); if (g !== generation) return;
     modal("");
     if (controls(z) && s === z) z.guess === 0 && z.f[0] === CATEGORIES.length ? passGate() : z.guess === 0 && z.buff.vodka ? vodkaMove() : z.guess === 0 ? commit({ phase: "ready-to-roll", move: { who: z.turn, kind: "question", rest: 0, stopped: false } }) : afterWrong();
+  } else if (z.phase === "skip") {
+    const k = CARDS.find(k => k.name === "Uni-Website");
+    Board.setFocus(z.turn); beep(440, 330, 220);
+    $("dock").innerHTML = `<p class="big">${name} setzt eine Runde aus</p>`;
+    modal(cardHtml({ ...k, name: "Seite nicht erreichbar", text: `Wartungsarbeiten bis unbekannt. ${name} kommt nicht rein und setzt diesmal aus.` }), "win draw");
+    await pause(2800); if (g !== generation) return;
+    modal(""); if (controls(z) && s === z) nextTurn();
   } else if (z.phase === "slide") {
     const { fields, coins, to } = z.slide, amount = `${coins} ${coins === 1 ? "Münze" : "Münzen"}`;
     modal(""); beep(440, 370, 311, 262);
@@ -516,7 +534,7 @@ const show = async (z, g) => {
     modal(""); await moveAll(); if (g !== generation) return;
     if (controls(z) && s === z) afterMove();
   } else if (z.phase === "move") {
-    modal(""); $("dock").innerHTML = `<p class="big">${z.move.kind === "gate" ? `${name} gibt den Antrag ab!` : `${name} läuft weiter`}</p>`;
+    modal(""); $("dock").innerHTML = `<p class="big">${z.move.kind === "gate" ? `${name} gibt den Antrag ab!` : z.move.leap ? `Mathe auf Lücke: ${name} springt vor` : `${name} läuft weiter`}</p>`;
     await moveAll(); if (g !== generation) return;
     if (controls(z) && s === z) afterMove();
   } else if (z.phase === "field") {
@@ -566,8 +584,10 @@ const show = async (z, g) => {
     beep(659, 880, 1047);
     $("dock").innerHTML = `<p class="big">${name} setzt eine Karte ${z.players[z.victim] && isCrowd(z) ? `gegen ${esc(z.players[z.victim].name)} ` : ""}ein</p>`;
     modal(cardHtml(CARDS[z.card]), "win draw");
-    await pause(1900); if (g !== generation) return;
-    modal(""); await moveAll(); if (g !== generation) return;
+    await pause(CARDS[z.card].art ? 2600 : 1900); if (g !== generation) return;
+    modal("");
+    if (z.blocked && z.players[z.victim]) { $("dock").innerHTML = `<p class="big">Die Karte prallt am Matcha Latte von ${esc(z.players[z.victim].name)} ab</p>`; Board.shout(z.victim, "Matcha!", "#5f7d33"); beep(880, 660, 880); await pause(1500); if (g !== generation) return; }
+    await moveAll(); if (g !== generation) return;
     if (controls(z) && s === z) z.move ? afterMove() : commit({ phase: "choose" });
   } else {
     const w = z.winner, quitters = z.players.filter(p => p.out), standings = z.players.map((_, i) => i).sort((a, b) => (b === w) - (a === w) || z.players[a].out - z.players[b].out || z.players[b].pos - z.players[a].pos).map(i => z.players[i]);
@@ -631,10 +651,11 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li><i style="background:#7d3f98">S</i>Spätis am Wegrand: Läufst du vorbei, kannst du mit deinen Münzen eine Karte kaufen und sie später einsetzen.</li>
       <li>Schätzfragen: Jede ${ESTIMATE_EVERY}. Frage schätzen alle eine Zahl. Wer am nächsten dran ist, gewinnt. Bei Gleichstand zählt die schnellere Antwort.</li>
       <li>Würfelkarten aus dem Laden, für den Wurf nach deiner nächsten richtigen Antwort: ${CARDS.filter(k => k.dice).map(k => `${k.name} (${k.short})`).join(", ")}.</li>
+      <li>Uni-Karten: „Abgelehnter Antrag“ wirft einen Gegner ${REJECT_FIELDS} Felder zurück, dafür bekommt er ${REJECT_COINS} Münzen. „Mathe auf Lücke“ lässt dich ${LEAPS_LATER + 1}-mal ${LEAP_FIELDS} Felder vorspringen, verteilt auf ${LEAPS_LATER + 1} Züge. Die „Uni-Website“ lässt einen Gegner vielleicht aussetzen, aber nie zweimal hintereinander. „Matcha Latte“ wehrt die nächste Karte gegen dich ab.</li>
       <li>Heiliger Karneval Vodka: steht selten im Laden und bringt dich bei einer richtigen Antwort ${VODKA_STEPS} Felder vor.</li>
       <li>Begleiter: Das Krokodil Krokuz und die Bartagame Gunther stehen in jeder Partie auf anderen Feldern. Fischbrötchen und Steppengrille gibt es in einem Laden davor, dort hängt ein Schild mit dem Futter. Jedes Futter gibt es nur einmal pro Partie. Wer einen Begleiter füttert, dem folgt er. ${PETS.map(b => `${b.who} ${b.ability}.`).join(" ")}</li>
       <li>Münzduell: Landest du nach deinem Wurf auf dem Feld eines Gegners, setzt jeder dort ${STAKE} Münzen. Wer weniger hat, setzt alles. Die schnellste richtige Antwort bekommt die Einsätze der anderen. Wer keine Münzen hat, macht nicht mit.</li>
-      <li>Zu dritt oder zu viert: Karten wie „Rundfunkbeitrag“ und „Schienenersatzverkehr“ setzt du gegen einen Mitspieler deiner Wahl ein. Der Passat und Gunther treffen jeden, den du überholst.</li>
+      <li>Zu dritt oder zu viert: Karten wie „Rundfunkbeitrag“ und „Abgelehnter Antrag“ setzt du gegen einen Mitspieler deiner Wahl ein. Der Passat und Gunther treffen jeden, den du überholst.</li>
       <li>Ziel: Ganz oben auf dem Berg steht das BAföG-Amt. Wer zuerst ankommt, gibt seinen Antrag ab und gewinnt.</li>
       <li>Barriere: Kurz vor dem Amt bleibt jeder stehen. Ab dem nächsten Zug bekommst du dort eine schwere Frage. Richtig heißt Sieg, falsch heißt zurückrutschen und neu anlaufen.</li>
       <li>Rutschpartie: Auf der roten Steilstrecke zum Amt, gleich nach dem letzten Laden, kostet eine falsche Antwort ${SLIDE_FIELDS} Felder und bis zu ${SLIDE_COINS} Münzen, die der Letzte bekommt. Bist du selbst Letzter, rutschst du nur ${SLIDE_FIELDS_LAST} Feld zurück und behältst deine Münzen. Weiter als bis zum letzten Laden rutscht niemand.</li>
