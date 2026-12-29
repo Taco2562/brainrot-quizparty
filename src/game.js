@@ -7,6 +7,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const readStore = (s, k) => { try { return JSON.parse(s.getItem(k)); } catch { return null; } };
 const writeStore = (s, k, v) => { try { v === null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); } catch {} };
 const ANSWER_TIME = 20;   // seconds per question
+const ROLL_WAIT = 20;     // seconds until a die rolls by itself online although the player rolls by hand
 const ICONS = {
   italian_brainrot: "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.500 2.500 0 0 1 0 5h-2M9 3v3M12 3v3",
   quantenphysik: "M12 12h.01M12 8c5 0 9 1.800 9 4s-4 4-9 4-9-1.800-9-4 4-4 9-4M8.500 14C6 9.700 5.500 5.300 7.500 4.200s5.500 1.500 8 5.800 3 8.700 1 9.800-5.500-1.500-8-5.800",
@@ -26,9 +27,9 @@ const questionsReady = new Promise(done => { $("questions").addEventListener("lo
 // ---------- Sound ----------
 let soundOn = readStore(localStorage, "qp-sound") ?? true, ac;
 const beep = (...tones) => { if (!soundOn) return; try { ac ??= new AudioContext(); ac.resume(); tones.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .1; o.type = "triangle"; o.frequency.value = f; g.gain.setValueAtTime(.13, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .24); }); } catch {} };
-const showSound = () => { $("btn-sound").textContent = soundOn ? "Ton an" : "Ton aus"; $("btn-sound").setAttribute("aria-pressed", soundOn); };
-$("btn-sound").onclick = () => { soundOn = !soundOn; writeStore(localStorage, "qp-sound", soundOn); showSound(); beep(660); };
-showSound();
+let autoRoll = readStore(localStorage, "qp-roll") ?? true;   // false: roll by hand, everybody decides that for themselves
+// A form with a folded corner, its lines are also the three bars of a menu icon. Drawn anew each time, because two copies must not share the id of their shadow.
+const formIcon = () => `<svg class="form-icon" viewBox="0 0 46 54" aria-hidden="true">${shape("M4 4H31L42 15V50H4Z", "#fffaf0", { k: .8 }) + shape("M31 4V15H42Z", "#cfc6b4", { sh: 0, w: .8 })}<path d="M9 9h18v7H9z" fill="#4f8a63"/>${[25, 33.500, 42].map(y => line(`M10 ${y}h4`, "#4f8a63", 4.500) + line(`M20 ${y}h16`, INK, 4)).join("")}</svg>`;
 
 // ---------- State ----------
 let session = readStore(sessionStorage, "qp-game");           // {mode:"local"|"bot"|"online", me, id, s}
@@ -501,11 +502,15 @@ const show = async (z, g) => {
     if (coins) { Board.shout(z.turn, "−" + coins, "#a8242f"); Board.shout(to, "+" + coins, "#1f5fae"); }
     await pause(1500); if (g === generation && controls(z) && s === z) nextTurn();
   } else if (z.phase === "ready-to-roll") {
-    const e = z.move.kind === "duel" && EVENTS[z.ev];
+    const e = z.move.kind === "duel" && EVENTS[z.ev], byHand = me && !autoRoll;
     Board.setFocus(z.move.who);
     $("dock").innerHTML = `<p class="big">${name} würfelt</p>`;
-    modal(`${e ? `<p class="big">${e.name}</p><p>${eventText(z)}</p>` : rollNote(z) ? `<p>${rollNote(z)}</p>` : ""}<div class="roll-row">${`<div class="die rolling">${dieSvg(6)}</div>`.repeat(diceCount(z))}${z.pets[0].who === z.move.who ? `<div class="pet-roll">${Board.petArt[0]}<b>50 % für +${CROC_BONUS}</b></div>` : ""}${z.pets[1].who === z.move.who ? `<div class="pet-roll">${Board.petArt[1]}<b>50 % für ${GUNTHER_FIND} Münzen</b></div>` : ""}</div><p class="big">${name} würfelt …</p>`, "win");
-    if (controls(z)) later(rollDie, e || rollNote(z) ? 1500 : 700);   // the die rolls by itself, long enough to read why it counts differently
+    modal(`${e ? `<p class="big">${e.name}</p><p>${eventText(z)}</p>` : rollNote(z) ? `<p>${rollNote(z)}</p>` : ""}<div class="roll-row">${`<div class="die ${byHand ? "" : "rolling"}">${dieSvg(6)}</div>`.repeat(diceCount(z))}${z.pets[0].who === z.move.who ? `<div class="pet-roll">${Board.petArt[0]}<b>50 % für +${CROC_BONUS}</b></div>` : ""}${z.pets[1].who === z.move.who ? `<div class="pet-roll">${Board.petArt[1]}<b>50 % für ${GUNTHER_FIND} Münzen</b></div>` : ""}</div>${byHand ? `<button type="button" class="go" id="roll-now">Würfeln</button>${session.mode === "online" ? `<p class="note">Nach ${ROLL_WAIT} Sekunden rollt er von selbst.</p>` : ""}` : `<p class="big">${name} würfelt …</p>`}`, "win");
+    if (byHand) {
+      const roll = () => s === z && rollDie();
+      $("roll-now").onclick = roll; $("roll-now").focus({ preventScroll: true }); document.querySelectorAll(".die").forEach(w => { w.onclick = roll; w.style.cursor = "pointer"; });
+      if (session.mode === "online") later(rollDie, ROLL_WAIT * 1000);   // nobody has to wait for a forgotten die
+    } else if (controls(z)) later(rollDie, e || rollNote(z) ? 1500 : 700);   // the die rolls by itself, long enough to read why it counts differently
   } else if (z.phase === "roll") {
     $("dock").innerHTML = `<p class="big">${name} würfelt</p>`;
     modal(`<div class="roll-row">${z.dice.map(() => `<div class="die rolling">${dieSvg(1 + random(6))}</div>`).join("")}${z.pets[0].who === z.move.who ? `<div class="pet-roll" id="croc-roll">${Board.petArt[0]}<b>…</b></div>` : ""}${z.pets[1].who === z.move.who ? `<div class="pet-roll" id="gunther-roll">${Board.petArt[1]}<b>…</b></div>` : ""}</div><p class="big" id="roll-text">&nbsp;</p>`, "win");
@@ -598,12 +603,14 @@ setInterval(() => {
 
 // ---------- Start, menu ----------
 const begin = (slot, z) => {
+  $("form").close();
   generation++; running = false; pending = null; session = slot;
   Board.setPets([]); Board.setFigures(z.players.map(p => p.fig)); Board.setActive(true);
   $("btn-map").hidden = !Board.isPortrait(); $("btn-map").textContent = "Ganze Karte";
   receive(z);
 };
 const toMenu = () => {
+  $("form").close();
   const inGame = session?.mode === "online" && !session.waiting && s && s.phase !== "end";
   // The game lives at the host. If the host leaves it is over for everybody. If a guest leaves the others play on.
   if (inGame && session.me === 0) {
@@ -617,18 +624,46 @@ const toMenu = () => {
   $("hud").hidden = $("dock").hidden = $("btn-menu").hidden = $("btn-map").hidden = true;
   showMenu();
 };
-$("btn-menu").onclick = () => {
-  if ($("confirm-leave")) return $("confirm-leave").remove();
-  const b = document.createElement("button"); b.id = "confirm-leave"; b.type = "button"; b.textContent = s && isCrowd(s) && session?.mode === "online" ? session.me === 0 ? "Partie für alle beenden" : "Partie wirklich verlassen" : "Partie wirklich beenden"; b.onclick = () => { b.remove(); toMenu(); };
-  $("btn-menu").after(b); setTimeout(() => b.remove(), 4000);
+// ---------- Menu during the game: a sheet that looks like a BAföG application ----------
+const isHost = () => session?.mode !== "online" || session.me === 0;
+const canRestart = () => !!s && !!session && !session.waiting && isHost() && !s.out && activePlayers(s.players).length > 1;
+// Everybody keeps the seat. The number jumps ahead so that a move somebody makes at the same moment does not win against the restart.
+const restart = () => {
+  if (!canRestart()) return;
+  const next = newGame(s.players, session.mode === "bot" ? 0 : shuffle(activePlayers(s.players))[0], s.seq + 5);
+  if (session.mode === "online") publish(next);
+  begin(session, next); toast("Neue Partie, alle starten wieder unten");
 };
+const openForm = () => {
+  const f = $("form"), online = session?.mode === "online", playing = !!s && !!session && !session.waiting;
+  const choice = (name, on, yes, no) => [[1, yes], [0, no]].map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}" ${!!v === on ? "checked" : ""}><span>${t}</span></label>`).join("");
+  const step = (id, text, question, yes) => `<div id="${id}"><button type="button" class="ask">${text}</button><div class="sure" hidden><p>${question}</p><button type="button" class="yes">${yes}</button><button type="button" class="no">Doch nicht</button></div></div>`;
+  const leaving = !online ? ["Partie beenden", "Der Spielstand geht verloren.", "Ja, beenden"] : session.me === 0 ? ["Partie für alle beenden", "Die Partie läuft über dein Gerät und endet damit für alle.", "Ja, für alle beenden"] : ["Partie verlassen", "Du kannst danach nicht zurückkommen.", "Ja, verlassen"];
+  const parts = [
+    `<fieldset><legend>Ton</legend>${choice("sound", soundOn, "an", "aus")}</fieldset>`,
+    `<fieldset><legend>Würfeln</legend>${choice("roll", autoRoll, "automatisch", "per Hand")}${online ? `<p>Gilt nur für dich.</p>` : ""}</fieldset>`,
+    playing && canRestart() && `<fieldset><legend>Neustart${online ? " (nur vom Gastgeber auszufüllen)" : ""}</legend>${step("form-restart", "Partie neu starten", "Alle fangen wieder von vorne an.", "Ja, neu starten")}</fieldset>`,
+    playing && `<fieldset><legend>Abbruch</legend>${step("form-leave", ...leaving)}</fieldset>`,
+  ].filter(Boolean);
+  f.innerHTML = `<div class="form-head"><div><p><b>BAföG</b> Formblatt 0, Seite 1 von 1</p><h2>Antrag auf Spielmenü</h2></div>${formIcon()}</div><div class="form-parts">${parts.join("")}</div>
+    <div class="form-foot"><p>Bitte nur Kreuze machen. Bearbeitungszeit: ausnahmsweise sofort.</p><button type="button" class="go" id="form-close">${playing ? "Weiterspielen" : "Fertig"}</button></div>`;
+  f.querySelectorAll("[name=sound]").forEach(b => b.onchange = () => { soundOn = b.value === "1"; writeStore(localStorage, "qp-sound", soundOn); beep(660); });
+  f.querySelectorAll("[name=roll]").forEach(b => b.onchange = () => { autoRoll = b.value === "1"; writeStore(localStorage, "qp-roll", autoRoll); beep(600); if (autoRoll && $("roll-now")) rollDie(); });
+  const wire = (id, act) => { const e = $(id); if (!e) return; const [ask, sure] = e.children, swap = open => { ask.hidden = open; sure.hidden = !open; (open ? sure.querySelector(".no") : ask).focus(); }; ask.onclick = () => swap(true); sure.querySelector(".no").onclick = () => swap(false); sure.querySelector(".yes").onclick = () => { f.close(); act(); }; };
+  wire("form-restart", restart); wire("form-leave", toMenu);
+  $("form-close").onclick = () => f.close();
+  if (!f.open) f.showModal();
+};
+$("form").onpointerdown = e => { const b = $("form").getBoundingClientRect(); if (e.target === $("form") && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) $("form").close(); };   // a click beside the sheet
+$("btn-menu").innerHTML = `${formIcon()}<span>Menü</span>`; $("btn-menu").onclick = openForm;
+const formButton = () => `<button type="button" class="form-button" id="open-form" aria-label="Menü" title="Menü">${formIcon()}</button>`;
 $("btn-map").onclick = () => $("btn-map").textContent = Board.toggleMap() ? "Näher ran" : "Ganze Karte";
 addEventListener("resize", () => { $("btn-map").hidden = !s || !Board.isPortrait(); });
 
 const MODES = [["local", "Zu zweit am Gerät"], ["bot", "Gegen Computer"], ["online", "Freunde einladen"]];
 const playerFrom = i => ({ name: (menu.names[i] || "").trim().slice(0, 16) || `Spieler ${i + 1}`, fig: menu.figs[i] });
 const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</summary><ul>
-      <li>Wähle eine Kategorie. Bei einer richtigen Antwort rollt der Würfel von selbst und du läufst so viele Felder vor. Bei einer falschen bleibst du stehen.</li>
+      <li>Wähle eine Kategorie. Bei einer richtigen Antwort wird gewürfelt und du läufst so viele Felder vor. Bei einer falschen bleibst du stehen. Ob der Würfel von selbst rollt oder du ihn antippst, stellst du im Menü ein.</li>
       <li><i style="background:#3f79c4">+${BLUE_COINS}</i>Blau: Du bekommst ${BLUE_COINS} Münzen, immer bevor dort etwas anderes passiert.</li>
       <li><i style="background:#d14b4b">−${RED_COINS}</i>Rot: Du verlierst ${RED_COINS} Münzen.</li>
       <li><i style="background:#3f9a5c">!</i>Grün: Ereigniskarte. Alle bekommen dieselbe Frage, die schnellste richtige Antwort gewinnt.</li>
@@ -653,7 +688,7 @@ const figurePicker = (i, taken, next) => {
 const showMenu = () => {
   if (menu.figs[0] === menu.figs[1]) menu.figs[1] = (menu.figs[0] + 1) % Board.FIGURES.length;
   const row = i => `<div class="row" style="--c:${COLORS[i]}"><div class="fig" id="fig${i}"></div><label for="name${i}">${menu.mode === "local" ? `Spieler ${i + 1}` : "Dein Name"}<input id="name${i}" maxlength="16" autocomplete="off" value="${esc(menu.names[i])}"></label></div><div class="cans" id="cans${i}" style="--c:${COLORS[i]}"></div>`;
-  modal(`<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>Raus aus dem Hotel Mama, rauf zum BAföG-Amt: Wer als Erster den Antrag abgibt, gewinnt.</p>
+  modal(`${formButton()}<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>Raus aus dem Hotel Mama, rauf zum BAföG-Amt: Wer als Erster den Antrag abgibt, gewinnt.</p>
     <div class="modes">${MODES.map(([m, t]) => `<button type="button" data-m="${m}" aria-pressed="${m === menu.mode}">${t}</button>`).join("")}</div>
     ${row(0)}${menu.mode === "local" ? row(1) : ""}
     ${rulesHtml()}
@@ -665,7 +700,7 @@ const showMenu = () => {
     $("name" + i).oninput = e => { menu.names[i] = e.target.value; save(); };
     figurePicker(i, () => menu.mode === "local" ? [menu.figs[1 - i]] : [], () => { save(); Board.setFigures(menu.figs); if (menu.mode === "local") $("cans" + (1 - i)).querySelectorAll("button").forEach(b => b.disabled = +b.dataset.n === menu.figs[i]); });
   });
-  Board.setFigures(menu.figs);
+  Board.setFigures(menu.figs); $("open-form").onclick = openForm;
   if ($("start-game")) $("start-game").onclick = async () => {
     $("start-game").disabled = true; await questionsReady;
     const a = playerFrom(0), b = menu.mode === "bot" ? { name: "Robo", fig: (a.fig + 1 + random(Board.FIGURES.length - 1)) % Board.FIGURES.length } : playerFrom(1);
@@ -711,7 +746,10 @@ const lobbyHandlers = code => ({
   state: m => {
     const z = validate(m.s); if (!z || !session) return;
     if (session.waiting) return begin({ mode: "online", me: session.me, id: code }, z);
-    if (z.seq > s.seq || (z.seq === s.seq && z.n !== s.n)) receive(z);
+    if (z.seq <= s.seq && (z.seq < s.seq || z.n === s.n)) return;
+    // The host has started over in the middle of a game: drop whatever is still being shown
+    if (s.phase !== "end" && s.players.some(p => p.total) && z.players.every(p => !p.total && !p.pos)) { begin(session, z); return toast("Der Gastgeber hat die Partie neu gestartet"); }
+    receive(z);
   },
   answer: m => { answers[m.i] = m.d; checkRivals(); },
   connected: (yes, n) => {
@@ -768,13 +806,13 @@ const showInvitation = (code, present) => {
   session = null;
   const usedFigs = present.map(p => p.fig), free = Board.FIGURES.map((_, n) => n).filter(n => !usedFigs.includes(n));
   if (usedFigs.includes(menu.figs[0])) menu.figs[0] = free[0];
-  modal(`<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>${present.length ? `${esc(present[0].name)} fordert dich heraus!` : "Du bist eingeladen!"}${present.length > 1 ? ` Schon dabei: ${present.slice(1).map(p => esc(p.name)).join(", ")}.` : ""} Kein Konto nötig.</p>
+  modal(`${formButton()}<h1>Quizparty</h1><p class="edition">Brainrot Edition</p><p>${present.length ? `${esc(present[0].name)} fordert dich heraus!` : "Du bist eingeladen!"}${present.length > 1 ? ` Schon dabei: ${present.slice(1).map(p => esc(p.name)).join(", ")}.` : ""} Kein Konto nötig.</p>
     <div class="row" style="--c:${COLORS[1]}"><div class="fig" id="fig0"></div><label for="name0">Dein Name<input id="name0" maxlength="16" autocomplete="off" value="${esc(menu.names[0] === "Spieler 1" ? "" : menu.names[0])}" placeholder="Wie heißt du?"></label></div><div class="cans" id="cans0" style="--c:${COLORS[1]}"></div>
     ${rulesHtml()}<button type="button" class="go" id="join">Mitspielen</button>`, "menu");
   const save = () => writeStore(localStorage, "qp-menu", menu);
   $("name0").oninput = e => { menu.names[0] = e.target.value; save(); };
   $("name0").onkeydown = e => { if (e.key === "Enter") $("join").click(); };
-  figurePicker(0, () => usedFigs, save);
+  figurePicker(0, () => usedFigs, save); $("open-form").onclick = openForm;
   $("join").onclick = () => { $("join").disabled = true; Net.takeSeat({ name: (menu.names[0] || "").trim() === "Spieler 1" ? "Gast" : (menu.names[0] || "").trim() || "Gast", fig: menu.figs[0] }); };
 };
 const showOnline = () => {
