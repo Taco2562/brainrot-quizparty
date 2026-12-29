@@ -51,6 +51,8 @@ const GUNTHER_ART = (() => {
   const trunk = (u, v) => { const a = on(BACK, u), b = on(BELLY, u); return [lerp(a[0], b[0], v), lerp(a[1], b[1], v)]; };
   const band = (at, a, b) => outline([...steps(24).map(t => at(t, a)), ...steps(24).map(t => at(t, b)).reverse()]);
   const trunkTones = (u, v) => v < .5 ? ["#6a6049!", ["#8f8463", "#9b8f6b", "#847a5c"]] : v < .64 ? ["#7d6442!", ["#ae8f5f", "#b89a68"]] : ["#a87848!", ["#d5a067", "#dca970", "#cd975d"]];
+  const NAPE = [[-31, -44], [-22, -40.5], [-11, -34.8]], THROAT = [[-31, -25], [-23, -21.5], [-14, -17.5]];
+  const neck = (u, v) => { const a = on(NAPE, u), b = on(THROAT, u); return [lerp(a[0], b[0], v), lerp(a[1], b[1], v)]; };
   // Head: flat crown line and the long mouth, from the snout to the neck
   const CROWN = [[-57.5, -39.5], [-55, -42.4], [-49, -44.4], [-43, -46.3], [-37, -46.3], [-30, -44.8], [-23, -41.6], [-18, -38]], MOUTH = [[-57.5, -38.6], [-52, -37], [-46, -35.6], [-40, -34.3], [-34, -33.1], [-28, -32], [-22, -31.4], [-17, -32]];
   const skull = (u, v) => { const a = on(CROWN, u), b = on(MOUTH, u); return [lerp(a[0], b[0], v), lerp(a[1], b[1], v)]; };
@@ -75,7 +77,7 @@ const GUNTHER_ART = (() => {
     // near front leg: elbow back, forearm down to the ground
     + tube([[-5, -14.5, 2.9], [-9, -9.5, 2.5], [-13, -4.8, 2]], "#8f6338", LEG, 3, 6) + tube([[-15, -23, 4.2], [-9, -19, 3.9], [-4.6, -14.6, 3]], "#8f6338", LEG, 4, 6) + paw(-13, -4.6, "#c98f56", "#7d5733")
     // neck and beard
-    + fill("M-31-44Q-22-42-13-35.5-12-26-17-20-24-21-31-25Z", "#8c7850") + fill("M-33-31Q-22-27-14-31-14-24-17-20-26-20-34-25Z", "#3d2a18", .3)
+    + fill(band(neck, 0, 1), "#8c7850") + sheet(neck, 8, 9, () => [1.2, 2.3], trunkTones) + fill(band(neck, .62, 1), "#3d2a18", .18)
     + thorns(along(EDGE.slice(1), 15), .4, 2.6, 1.7, "#a78a5c", "#6f5637") + fill(outline([...along(JAW, 20), ...along(EDGE, 20).reverse()]), "#c39a5e") + fill(band(beard, .55, 1), "#5a4128", .34)
     + [.42, .72].map((v, r) => thorns(steps(13 - r).map(t => beard(t * .94 + .04, v)), .5, 2.4, 1.6, "#ecd296", "#a98450")).join("")
     // thorns behind the jaw
