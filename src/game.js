@@ -47,7 +47,7 @@ const placePets = () => {
 };
 const newGame = (people, turn, seq = 0) => ({ seq: seq + 1, n: Math.random(), phase: "choose", turn, offer: offerCategories(), gone: [], buff: {}, used: false, since: 0, pot: POT_START, pets: placePets(), estimate: null, between: false, stakes: people.map(() => 0), duelists: people.map((_, i) => i), players: people.map(p => ({ name: p.name, fig: p.fig, out: !!p.out, pos: 0, ok: 0, total: 0, coins: START_COINS, cards: [], slowed: false, leaps: 0, website: false, late: false, skipped: false, shield: false, food: [false, false] })) });
 // Who has to act: when rolling, in a shop or at a pet this can also be the other player after a duel
-const actor = z => ["ready-to-roll", "shop", "pet", "fed"].includes(z.phase) ? z.move.who : z.turn;
+const actor = z => ["ready-to-roll", "special", "settled", "shop", "pet", "fed"].includes(z.phase) ? z.move.who : z.turn;
 // Two to four people play online. hasLeft: has left the game, awaySince: when the connection was lost (0 = connected)
 let hasLeft = [], awaySince = [];
 const activePlayers = sp => sp.map((_, i) => i).filter(i => !sp[i].out && !hasLeft[i]);
@@ -73,7 +73,7 @@ const validate = z => {
     if ((["question", "result"].includes(z.phase) || (["duel", "duel-end"].includes(z.phase) && z.estimate === null && z.ev !== REGISTRATION)) && !(z.f?.length === 2 && category(z.f[0])?.questions[z.f[1]] && [...z.ord].sort().join() === "0,1,2,3")) return null;
     if (z.phase === "slide" && !(isInt(z.slide?.fields, SLIDE_FIELDS) && isInt(z.slide.coins, SLIDE_COINS) && (z.slide.to === -1 || isInt(z.slide.to, number - 1)))) return null;
     if (z.phase === "result" && !Number.isInteger(z.guess)) return null;
-    if ((["ready-to-roll", "roll", "move", "shop", "pet", "fed"].includes(z.phase) || (z.phase === "play-card" && z.move)) && !(z.move && isInt(z.move.who, number - 1) && isInt(z.move.rest, GOAL) && ["question", "duel", "card", "gate"].includes(z.move.kind))) return null;
+    if ((["ready-to-roll", "roll", "move", "special", "settled", "shop", "pet", "fed"].includes(z.phase) || (z.phase === "play-card" && z.move)) && !(z.move && isInt(z.move.who, number - 1) && isInt(z.move.rest, GOAL) && ["question", "duel", "card", "gate"].includes(z.move.kind))) return null;
     if (z.move?.flashed && !isInt(z.move.fine, SPEED_FINE)) return null;
     if (z.phase === "roll" && !(Array.isArray(z.dice) && [1, 2].includes(z.dice.length) && z.dice.every(d => isInt(d, 6) && d > 0) && typeof z.info === "string")) return null;
     if (["ready-to-roll", "roll"].includes(z.phase) && z.move.kind === "duel" && !isInt(z.ev, EVENTS.length - 1)) return null;
@@ -231,10 +231,11 @@ const afterShop = sp => {   // walk the remaining steps after shopping
   const move = advance(sp, who, rest, kind, bump);
   commit({ phase: "move", before, players: sp, move, pot: potWith(move) });
 };
-const arrived = (next = s.players) => {   // effect of the field after a category question
-  const sp = structuredClone(next), p = sp[s.turn], fieldType = fieldKind(p.pos);
-  if (sp.some(p => p.pos >= GOAL) || s.move.kind === "duel") return nextTurn(sp);
-  if (s.move.kind === "card") return p.pos >= GATE ? nextTurn(sp) : commit({ phase: "choose", players: sp });   // the hard question only comes with the next turn
+// Train, tax office, wheel and kitty work after every walk, all other fields only after a category question
+const arrived = (next = s.players) => {
+  const sp = structuredClone(next), p = sp[s.move.who], fieldType = fieldKind(p.pos);
+  if (sp.some(p => p.pos >= GOAL)) return nextTurn(sp);
+  if (s.move.kind !== "question") return SPECIALS[fieldType] ? startSpecial(sp, fieldType) : afterWalk(sp);
   const meeting = activePlayers(sp).filter(i => sp[i].pos === p.pos && sp[i].coins > 0);   // coin duel as soon as at least two on the field have coins
   if (p.pos && meeting.length > 1 && meeting.includes(s.turn)) return commit({ phase: "card", ev: COIN_DUEL, duelists: meeting, stakes: sp.map((p, i) => meeting.includes(i) ? Math.min(STAKE, p.coins) : 0), estimate: null, players: sp });
   if (fieldType === "green") { const deck = EVENTS.flatMap((e, i) => !e.canUse || activePlayers(sp).every(w => e.canUse(sp[w], others(sp, w).map(i => sp[i]))) ? Array(e.weight).fill(i) : []); return commit({ phase: "card", duelists: activePlayers(sp), ev: deck[random(deck.length)], players: sp, ...(estimateDue() ? drawEstimate() : { estimate: null }) }); }
@@ -244,10 +245,12 @@ const arrived = (next = s.players) => {   // effect of the field after a categor
   const delta = -Math.min(RED_COINS, p.coins);
   p.coins += delta; commit({ phase: "field", kind: fieldType, delta, pot: s.pot - delta, players: sp });
 };
+// A card moves the player before the question, so the turn goes on. In front of the gate the hard question only comes with the next turn.
+const afterWalk = (sp = s.players) => s.move.kind === "card" && sp[s.turn].pos < GATE ? commit({ phase: "choose", players: sp }) : nextTurn(sp);
 // Special fields: first the window shows what was drawn, then settle() lets it take effect
-const specialTurn = (z, sp, victim = z.victim) => ({ sp, who: z.turn, rivals: others(sp, z.turn), victim, pot: z.pot });
+const specialTurn = (z, sp, victim = z.victim) => ({ sp, who: z.move.who, rivals: others(sp, z.move.who), victim, pot: z.pot });
 const startSpecial = (sp, kind) => {
-  const all = SPECIALS[kind].outcomes, rivals = others(sp, s.turn).filter(i => sp[i].pos !== sp[s.turn].pos), victim = rivals.length ? rivals[random(rivals.length)] : -1;
+  const all = SPECIALS[kind].outcomes, { who } = s.move, rivals = others(sp, who).filter(i => sp[i].pos !== sp[who].pos), victim = rivals.length ? rivals[random(rivals.length)] : -1;
   const deck = all.flatMap((o, i) => !o.canUse || o.canUse(specialTurn(s, sp, victim)) ? Array(o.weight).fill(i) : []);
   commit({ phase: "special", kind, outcome: deck[random(deck.length)], victim, players: sp });
 };
@@ -593,21 +596,21 @@ const show = async (z, g) => {
     await pause(1500); if (g === generation && controls(z) && s === z) afterField();
   } else if (z.phase === "special") {
     const spot = SPECIALS[z.kind], o = spot.outcomes[z.outcome], wait = z.kind === "wheel" ? 3400 : z.kind === "pot" ? 900 : 1900;
-    Board.setFocus(z.turn); beep(...{ train: [784, 659, 523], tax: [147, 139, 131], wheel: [523, 659, 784], pot: [659, 784] }[z.kind]);
+    Board.setFocus(z.move.who); beep(...{ train: [784, 659, 523], tax: [147, 139, 131], wheel: [523, 659, 784], pot: [659, 784] }[z.kind]);
     $("dock").innerHTML = `<p class="big">${{ train: `${name} wartet auf die S-Bahn`, tax: `Das Finanzamt sieht sich ${name} genau an`, wheel: `${name} dreht am Glücksrad`, pot: `${name} schaut in die WG-Kasse` }[z.kind]}</p>`;
     const m = modal(`<div class="spot ${z.kind}">${spotArt(z)}</div><h2 id="spot-name">${spot.name}</h2><p id="spot-text">&nbsp;</p>`, "win");
     if (z.kind === "wheel") for (let i = 0, t = 0; i < 22; i++, t += 40 + i * 10) setTimeout(() => g === generation && s === z && beep(500 + i % 2 * 80), t);
     await pause(wait); if (g !== generation) return;
     m.querySelector(".spot")?.classList.add("done"); beep(...z.kind === "tax" && z.outcome < 3 || z.kind === "train" && z.outcome || o.sign === "blank" ? [330, 247, 196] : [784, 988, 1319]);
-    if ($("spot-name")) { $("spot-name").textContent = z.kind === "pot" ? coinText(z.pot) : o.name; $("spot-text").textContent = z.kind === "train" && z.outcome < 2 && nextStop(z.players[z.turn].pos, z.outcome ? -1 : 1) === undefined ? "Endstation, bitte alle aussteigen!" : o.sign === "swap" ? `Mit ${z.players[z.victim].name}` : o.text ?? ""; }
+    if ($("spot-name")) { $("spot-name").textContent = z.kind === "pot" ? coinText(z.pot) : o.name; $("spot-text").textContent = z.kind === "train" && z.outcome < 2 && nextStop(z.players[z.move.who].pos, z.outcome ? -1 : 1) === undefined ? "Endstation, bitte alle aussteigen!" : o.sign === "swap" ? `Mit ${z.players[z.victim].name}` : o.text ?? ""; }
     await pause(2400); if (g !== generation) return;
     modal(""); if (controls(z) && s === z) settle();
   } else if (z.phase === "settled") {
-    modal(""); Board.setFocus(z.turn);
+    modal(""); Board.setFocus(z.move.who);
     $("dock").innerHTML = `<p class="big">${SPECIALS[z.kind].name}: ${name} ${esc(z.info.slice(0, 160))}</p>`;
     await moveAll(); if (g !== generation) return;
-    z.gains.forEach((n, i) => { if (n) Board.shout(i, (n > 0 ? "+" : "−") + Math.abs(n), n > 0 ? "#1f5fae" : "#a8242f"); }); if (z.gains.some(n => n)) z.gains[z.turn] > 0 ? beep(988, 1319) : beep(330, 247);
-    await pause(1700); if (g === generation && controls(z) && s === z) nextTurn();
+    z.gains.forEach((n, i) => { if (n) Board.shout(i, (n > 0 ? "+" : "−") + Math.abs(n), n > 0 ? "#1f5fae" : "#a8242f"); }); if (z.gains.some(n => n)) z.gains[z.move.who] > 0 ? beep(988, 1319) : beep(330, 247);
+    await pause(1700); if (g === generation && controls(z) && s === z) afterWalk();
   } else if (z.phase === "shop") {
     const p = z.players[z.move.who], full = p.cards.length >= MAX_CARDS, broke = !z.foods.some(b => PETS[b].food.price <= p.coins) && !full && z.goods.every(k => CARDS[k].price > p.coins);
     Board.setFocus(z.move.who);
@@ -761,7 +764,7 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li>Ziel: Ganz oben auf dem Berg steht das BAföG-Amt. Wer zuerst ankommt, gibt seinen Antrag ab und gewinnt.</li>
       <li>Barriere: Kurz vor dem Amt bleibt jeder stehen. Ab dem nächsten Zug bekommst du dort eine schwere Frage. Richtig heißt Sieg, falsch heißt zurückrutschen und neu anlaufen.</li>
       <li>Rutschpartie: Auf der roten Steilstrecke zum Amt, gleich nach dem letzten Laden, kostet eine falsche Antwort ${SLIDE_FIELDS} Felder und bis zu ${SLIDE_COINS} Münzen, die der Letzte bekommt. Bist du selbst Letzter, rutschst du nur ${SLIDE_FIELDS_LAST} Feld zurück und behältst deine Münzen. Weiter als bis zum letzten Laden rutscht niemand.</li>
-      <li>Felder wirken nur nach einer Kategorie-Frage, nicht wenn dich eine Karte oder ein Duell bewegt. Auch wer mit der S-Bahn ankommt oder den Platz tauscht, löst das neue Feld nicht aus. Läden öffnen immer.</li></ul></details>`;
+      <li>S-Bahn, Finanzamt, Glücksrad, WG-Kasse und Läden wirken immer, wenn du dort landest, auch nach einer Karte oder einem Duell. Alle anderen Felder wirken nur nach einer Kategorie-Frage. Wer zurückrutscht, mit der S-Bahn ankommt oder den Platz tauscht, löst das neue Feld nicht aus.</li></ul></details>`;
 // Can picker below the name. taken() = figures that are locked because somebody else has them
 const figurePicker = (i, taken, next) => {
   $("fig" + i).innerHTML = Board.portrait(menu.figs[i]);
