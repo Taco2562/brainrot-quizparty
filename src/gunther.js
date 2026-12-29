@@ -1,13 +1,11 @@
-// Gunther, a bearded dragon (Pogona vitticeps) after the real animal: flat wedge-shaped head, long low trunk with a straight back, belly close to the ground,
-// slender sprawling legs, a tail about as long as the rest, thorns only on the beard, behind the jaw, along the flank and on the back.
-// Side view, facing left, feet at (0,0). He carries more small marks than the other figures on purpose.
-const GUNTHER_BOX = [-65, -59, 157, 63];
-const GUNTHER_ART = picture(GUNTHER_BOX, tube("M-20-20Q-32-16-29-4", "#94683d", 5.6) + line("M-30-4L-39-1M-30-4L-35 0M-30-4L-28 0", "#654937", 2.6) + tube("M28-12Q18-16 15-4", "#94683d", 5.6) + line("M14-4L5-1M14-4L9 0M14-4L16 0", "#654937", 2.6)
-    + shape("M-10.6-34.5L-6.5-39.5-5.4-34.1ZM-2.6-32L1.5-37 2.6-31.6ZM5.4-29.5L9.5-34.5 10.6-29.1ZM13.4-27L17.5-32 18.6-26.6ZM21.4-24L25.5-29 26.6-23.6ZM29.4-21L33.5-26 34.6-20.6Z", "#8d7a4e", {sh:0,w:0.55})
-    + shape("M-26-41Q-8-36 12-29T40-18Q54-10 64-8 78-8 88-24 85-3 66 0 52 1 40-3 20-1 4-7-14-13-28-23Z", "#a8925f") + shape("M-20-19Q0-15 20-10T42-7Q56-3 72-3 54 1 40-3 20-1 4-7-10-11-20-19Z", "#cf9a5c", {sh:0,w:0.01})
-    + line("M-9-29l4 1M0-27l4 1.2M9-24.5l4 1.3M18-21.5l4 1.5M27-18l4 1.7M-4-23.5l4 1M5-21.5l4 1.2M14-18.5l4 1.3M23-15.5l4 1.5", "#7d6a41", 1.9) + line("M46-14l2 6M52-10.5l1.5 6.5M59-8.5l1 6M66-7.5l1 5M73-9l2.5 4M79-13l3 2.5", "#7d6a41", 2) + line("M-9-13l3 1M0-9l3 1M9-6.5l3 .8M18-5l3 .6M46-3.5l3 .2M56-1.8l3-.2", "#a8733c", 1.6) + shape("M-4.4-17L-3-12 0.4-16.6ZM4.6-14.5L6-9.5 9.4-14.1ZM13.6-12L15-7 18.4-11.6ZM22.6-9.8L24-4.8 27.4-9.4Z", "#f4dfa8", {sh:0,w:0.55})
-    + tube("M42-13Q26-16 33-4", "#cf9a5c", 5.6) + line("M32-4L23-1M32-4L27 0M32-4L34 0", "#856448", 2.6) + tube("M-14-22Q-1-16-14-4", "#cf9a5c", 5.6) + line("M-15-4L-24-1M-15-4L-20 0M-15-4L-13 0", "#856448", 2.6)
-    + shape("M-54.8-32L-50.5-25-49.2-31.6ZM-48.8-28.5L-44.5-21.5-43.2-28.1ZM-41.8-26L-37.5-19-36.2-25.6ZM-34.8-24.5L-30.5-17.5-29.2-24.1ZM-27.8-24L-23.5-17-22.2-23.6Z", "#7a5c3c", {sh:0,w:0.55})
-    + shape("M-59-37Q-46-24-22-24-17-30-20-37Z", "#b98d55") + line("M-50-32l1 3M-43-29.5l1 3M-36-28l1 2.5M-29-28l.5 2.5", "#8c6538", 1.7) + shape("M-21.2-41L-12-41.5-16.8-40.6ZM-19.7-36L-10.5-36.5-15.3-35.6ZM-20.2-31L-11-31.5-15.8-30.6Z", "#f4dfa8", {sh:0,w:0.55})
-    + shape("M-61-39Q-59-44-50-46-43-52-34-51-22-48-17-39-17-33-24-32-44-34-61-37Z", "#e0a344") + line("M-52-43.5h.1M-48.5-39.5h.1M-34-47.5h.1M-29-45h.1M-31-40h.1M-28.5-36.5h.1M-34.5-37h.1M-22-39h.1", "#b97a22", 1.9) + line("M-60.5-37.5Q-42-34-25-32.5-20-32-19-35", "#5a3620", 2.2) + line("M-56-41h0.1", "#5a3620", 2.2)
-    + line("M-25-41.5v2.5", "#5a3620", 3.4) + eye(-40, -46.5, -1.6, 0.6, 6, "#efa23a") + shape("M-46.4-48Q-40-55.4-33.5-47.5Q-40-50-46.4-48Z", "#bd8230", {sh:0,w:0.8}));
+// Gunther, a bearded dragon (Pogona vitticeps) after the real animal, drawn like the other figures: few bold shapes, thick outline, bulging eyes.
+// What makes him one: flat wedge-shaped head, long low trunk, belly close to the ground, sprawling legs, a tail about as long as the rest, thorns at beard, flank and back.
+// Side view, facing left, feet at (0,0).
+const GUNTHER_BOX = [-70, -66, 166, 70];
+const SAND = "#c9a05c", GUNTHER_ART = picture(GUNTHER_BOX, tube("M-16-18Q-30-16-28-5", "#94683d", 7) + tube("M30-14Q20-14 18-5", "#94683d", 7) + line("M-28-3H-37M18-3H9", INK, 8.4) + line("M-28-3H-37M18-3H9", "#94683d", 4)
+    + shape("M-14-36L-7-47-1-34ZM2-34L10-44 15-30ZM18-29L26-38 31-24ZM34-23L42-30 46-17Z", "#8a6f42", { sh: 0 })
+    + shape("M-28-38Q-4-39 18-31 40-21 56-13 72-7 80-12 87-18 87-30 97-10 82-2 66 4 46 0 26-3 4-4-16-6-28-22Z", SAND) + shape("M-24-16Q0-9 24-7 46-4 64-3 46 2 28-3 6-3-12-6Z", "#ecd09a", { sh: 0, w: .01 }) + line("M-4-28l7 2M12-23l7 2.500M29-17l6 2.500".replaceAll(".500", ".5"), "#94713d", 4) + line("M50-14l-1 9M62-9l0 8M74-9l3 7", "#94713d", 4)
+    + shape("M2-14 6-5 11-12ZM16-11 20-3 25-9Z", "#fbeec4", { sh: 0, w: .8 }) + tube("M44-12Q28-16 34-5", SAND, 7) + tube("M-10-22Q4-14-10-5", SAND, 7) + line("M34-3H24M-10-3H-20", INK, 8.4) + line("M34-3H24M-10-3H-20", SAND, 4)
+    + shape("M-19-44L-7-45-15-37-5-34-15-29-7-22-20-24Z", "#fbeec4", { sh: 0, w: .8 }) + shape("M-59-31L-54-19-48-26-43-14-37-23-31-12-26-22-18-14-15-32Z", "#8a5a34", { k: .4 })
+    + shape("M-67-35Q-66-43-54-45-42-52-29-49-14-45-14-34-17-24-32-24-54-26-67-35Z", "#e8a83e") + line("M-66-35Q-46-30-26-32-20-33-18-38", INK, 2.6) + line("M-60-40h.1", INK, 3.2) + line("M-24-40h.1M-21-34h.1M-28-28h.1", "#b97a22", 3.4)
+    + eye(-31, -50, -2.6, .6, 8.2) + eye(-45, -49, -2.6, .6, 8.2) + lid(-31, -50, "#c4862c", -1, 8.2) + lid(-45, -49, "#c4862c", -1, 8.2));

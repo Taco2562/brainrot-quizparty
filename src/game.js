@@ -765,7 +765,7 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
 // Can picker below the name. taken() = figures that are locked because somebody else has them
 const figurePicker = (i, taken, next) => {
   $("fig" + i).innerHTML = Board.portrait(menu.figs[i]);
-  $("cans" + i).innerHTML = Board.FIGURES.map((f, n) => `<button type="button" data-n="${n}" aria-pressed="${n === menu.figs[i]}" aria-label="${f.name}" title="${f.name}" ${taken().includes(n) ? "disabled" : ""}>${Board.portrait(n)}</button>`).join("");
+  $("cans" + i).innerHTML = `<p><b>${Board.FIGURES[menu.figs[i]].name}</b> „${Board.FIGURES[menu.figs[i]].line}“</p>` + Board.FIGURES.map((f, n) => `<button type="button" data-n="${n}" aria-pressed="${n === menu.figs[i]}" aria-label="${f.name}" title="${f.name}" ${taken().includes(n) ? "disabled" : ""}>${Board.portrait(n)}</button>`).join("");
   $("cans" + i).querySelectorAll("button").forEach(b => b.onclick = () => { menu.figs[i] = +b.dataset.n; beep(600); next(); figurePicker(i, taken, next); });
 };
 const showMenu = () => {
