@@ -5,7 +5,7 @@ const Net = !window.RTCPeerConnection ? null : (() => {
   const readStore = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const writeStore = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const roomKey = c => "qp-room-" + c, tokenKey = c => "qp-seat-" + c;
-  try { for (const k of Object.keys(localStorage)) if (/^qp-(raum|lobby)-/.test(k) && !(Date.now() - readStore(k)?.at < DAY)) localStorage.removeItem(k); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (/^qp-(raum|lobby|room|seat)-/.test(k) && !(Date.now() - readStore(k)?.at < DAY)) localStorage.removeItem(k); } catch {}
 
   let code = null, handlers = {}, room = null, myself = null, peer = null, line = null, lines = [], calls = [], relayCalls = [], relayTimer = 0, relayFirst = false, stopHosting = null, lastSeen = 0, attempt = 0, retryTimer = 0, run = 0, joined = false, releaseLock = null, libraryReady = null;
   const loadLibrary = () => libraryReady ??= new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = "peerjs.min.js"; s.onload = resolve; s.onerror = () => { libraryReady = null; reject(new Error("PeerJS")); }; document.head.append(s); });

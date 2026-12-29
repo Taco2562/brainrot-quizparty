@@ -140,7 +140,7 @@ const Board = (() => {
   })();
 
   // ---------- Pointer: brush over the plants, drag the map, zoom with wheel or two fingers ----------
-  // The next move in the game takes the camera back.
+  // The next move in the game takes the camera back. Plants rest while the map is dragged, bending them would paint the landscape again for every picture.
   const fingers = new Map();
   const toWorld = (x, y) => { const b = root.getBoundingClientRect(), k = cam[2] / size[0]; return [cam[0] + (x - b.left) * k, cam[1] + (y - b.top) * k]; };
   const look = (x, y, width) => {
@@ -152,10 +152,10 @@ const Board = (() => {
   // While a figure walks the camera belongs to the game
   const busy = () => !active || walking;
   root.addEventListener("wheel", e => { e.preventDefault(); if (!busy()) zoomAt(e.clientX, e.clientY, Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -120, 120) * .0022)); }, { passive: false });
-  root.addEventListener("pointerdown", e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); try { root.setPointerCapture(e.pointerId); } catch {} });
+  root.addEventListener("pointerdown", e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (cam && e.pointerType === "touch") Plants.brush(...toWorld(e.clientX, e.clientY), 62, 18); try { root.setPointerCapture(e.pointerId); } catch {} });
   root.addEventListener("pointermove", e => {
     const last = fingers.get(e.pointerId), at = [e.clientX, e.clientY];
-    if (cam) Plants.brush(...toWorld(...at), last ? 190 : 62, (e.movementX < 0 ? -1 : 1) * clamp(Math.abs(e.movementX) * 2, 15, 24));
+    if (cam && !last) Plants.brush(...toWorld(...at), 62, (e.movementX < 0 ? -1 : 1) * clamp(Math.abs(e.movementX) * 2, 15, 24));
     if (!last) return;
     if (!busy()) {
       const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1], k = cam[2] / size[0];

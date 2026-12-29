@@ -8,23 +8,6 @@ const readStore = (s, k) => { try { return JSON.parse(s.getItem(k)); } catch { r
 const writeStore = (s, k, v) => { try { v === null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); } catch {} };
 const ANSWER_TIME = 20;   // seconds per question
 const ICONS = {
-  alman: "M8 3v9L4 16q-2 4 3 4h5l3-4V3zM8 7h7M15 14h5v4h-6",
-  netz: "M4 5h12v8H9l-4 3v-3H4zM18 9h2v8h-1v3l-4-3h-4v-1M8 9h.01M12 9h.01",
-  kulttv: "M4 10v4h3l8 5V5l-8 5zM18 9q2 3 0 6M7 14l1 6h3l-1-5",
-  politik: "M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18M3 18h18",
-  fussball: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8l4 3-1.500 5h-5L8 11zM12 8V3M16 11l4.500-1.500M14.500 16l3 3.500M9.500 16l-3 3.500M8 11L3.500 9.500",
-  bahn: "M6 4h12v13H6zM6 11h12M9 14h.01M15 14h.01M8 17l-3 4M16 17l3 4M10 7h4",
-  viral: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-4 3-5 0 2 1 3 2 3 1-3-1-5 1-9",
-  rap: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6",
-  german: "M4 4h16v12h-9l-5 5v-5H4zM8 9h8M8 12h5",
-  us: "M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17l-5.6 3.2 1.2-6.3L3 9.6l6.3-.8z",
-  tiktok: "M4 5h16v11H4zM8 20h8M8 9q2-2 4 0t4 0M8 13h8",
-  trash: "M3 7h18v12H3zM8 2l4 5 4-5M16 11h2M16 15h2M6 10h7v6H6z",
-  stream: "M3 5h18v14H3zM10 9l5 3-5 3z",
-  gaming: "M7 8h10q4 0 5 7t-4 4l-3-4H9l-3 4q-5 3-4-4t5-7M7 10v4M5 12h4M16 11h.01M18 13h.01",
-  kebab: "M6 3v6q0 2 2 2t2-2V3M8 3v18M17 21V3c-3 2-4 6-3 10h3",
-  songs: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
-  random: "M9 9a3 3 0 1 1 4 2.8q-1 .6-1 2.2M12 17.5h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18",
   italian_brainrot: "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.500 2.500 0 0 1 0 5h-2M9 3v3M12 3v3",
   quantenphysik: "M12 12h.01M12 8c5 0 9 1.800 9 4s-4 4-9 4-9-1.800-9-4 4-4 9-4M8.500 14C6 9.700 5.500 5.300 7.500 4.200s5.500 1.500 8 5.800 3 8.700 1 9.800-5.500-1.500-8-5.800",
   deutsche_klassiker: "M4 4h16v12h-9l-5 5v-5H4zM8 9h8M8 12h5",
