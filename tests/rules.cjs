@@ -145,10 +145,10 @@ for (let i = 0; i < 60000; i++) {
 }
 // ---------- Special fields ----------
 {
-  const { SPECIAL_FIELDS, SPECIALS, RED_FIELDS, GREEN_FIELDS, POT_START, fieldKind, nextStop } = load(read("cards.js"), "SPECIAL_FIELDS", "SPECIALS", "RED_FIELDS", "GREEN_FIELDS", "POT_START", "fieldKind", "nextStop");
+  const { SPECIAL_FIELDS, COURSE_FIELDS, SPECIALS, RED_FIELDS, GREEN_FIELDS, POT_START, fieldKind, nextStop } = load(read("cards.js"), "SPECIAL_FIELDS", "COURSE_FIELDS", "SPECIALS", "RED_FIELDS", "GREEN_FIELDS", "POT_START", "fieldKind", "nextStop");
   const fields = Object.values(SPECIAL_FIELDS).flat();
   assert.equal(new Set(fields).size, fields.length);
-  fields.forEach(f => assert(![...RED_FIELDS, ...GREEN_FIELDS, ...SHOPS.map(l => l[0]), SPEED_FIELD].includes(f) && f < SLOPE_START, `Field ${f} is taken`));
+  fields.forEach(f => assert(![...RED_FIELDS, ...GREEN_FIELDS, ...SHOPS.map(l => l[0]), SPEED_FIELD, ...COURSE_FIELDS].includes(f) && f < SLOPE_START, `Field ${f} is taken`));
   const normal = Array.from({ length: GATE }, (_, i) => i + 1).filter(i => fieldKind(i) === "blue").length;
   assert(normal >= fields.length, "At least half of the blue fields stay normal");
 

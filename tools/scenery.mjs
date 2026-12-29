@@ -410,6 +410,7 @@ export const buildScenery = ({ GOAL, GATE, SHOPS, SLOPE_START, BLUE_COINS, RED_C
   const TILES = {
     blue: tile("#3f79c4", 21.5, label("+" + BLUE_COINS)),
     red: tile("#d14b4b", 23.5, label("−" + RED_COINS)),
+    course: tile("#2e7f96", 23.5, `<path d="M-11-9H11V10H-11Z" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M-11-9H11V-4H-11Z" fill="#f4c64e" stroke="${INK}" stroke-width="2"/><path d="M-5 3L-1 7 6-1" fill="none" stroke="#2e7f96" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`),
     green: tile("#3f9a5c", 23.5, `<text y="10" font-size="28" ${FONT}>!</text>`),
     ...Object.fromEntries(Object.entries(SPOT).map(([kind, { color, symbol }]) => [kind, tile(color, 23.5, symbol)])),
   };

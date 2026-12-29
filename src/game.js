@@ -69,8 +69,8 @@ const validate = z => {
     if (!isInt(z.pot, 99999) || !isInt(z.since, 9999) || z.stakes.length !== number || !(Array.isArray(z.duelists) && z.duelists.length && z.duelists.every((i, n) => isInt(i, number - 1) && z.duelists.indexOf(i) === n)) || !z.stakes.every(n => isInt(n, STAKE)) || z.pets.length !== PETS.length || !z.pets.every(b => Board.petSpot(b.field) && SHOPS.some(l => l[0] === b.shop) && (b.who === -1 || isInt(b.who, number - 1))) || !z.players.every(p => p.food.length === PETS.length) || !(z.estimate === null || isInt(z.estimate, ESTIMATES.length - 1))) return null;
     if (!z.buff || typeof z.buff !== "object") return null;
     if (z.offer?.length !== 3 || !z.offer.every(k => isInt(k, CATEGORIES.length - 1)) || !Array.isArray(z.gone)) return null;
-    if ((["question", "result"].includes(z.phase) || (["duel", "duel-end"].includes(z.phase) && z.estimate === null)) && !(z.f?.length === 2 && category(z.f[0])?.questions[z.f[1]] && [...z.ord].sort().join() === "0,1,2,3")) return null;
     if (["slide", "roll", "move", "settled", "duel-end", "play-card"].includes(z.phase) && !(z.before?.length === number && z.before.every(p => isInt(p, GOAL)))) return null;
+    if ((["question", "result"].includes(z.phase) || (["duel", "duel-end"].includes(z.phase) && z.estimate === null && z.ev !== REGISTRATION)) && !(z.f?.length === 2 && category(z.f[0])?.questions[z.f[1]] && [...z.ord].sort().join() === "0,1,2,3")) return null;
     if (z.phase === "slide" && !(isInt(z.slide?.fields, SLIDE_FIELDS) && isInt(z.slide.coins, SLIDE_COINS) && (z.slide.to === -1 || isInt(z.slide.to, number - 1)))) return null;
     if (z.phase === "result" && !Number.isInteger(z.guess)) return null;
     if ((["ready-to-roll", "roll", "move", "shop", "pet", "fed"].includes(z.phase) || (z.phase === "play-card" && z.move)) && !(z.move && isInt(z.move.who, number - 1) && isInt(z.move.rest, GOAL) && ["question", "duel", "card", "gate"].includes(z.move.kind))) return null;
@@ -83,6 +83,7 @@ const validate = z => {
     if (z.phase === "settled" && !(typeof z.info === "string" && z.gains?.length === number && z.gains.every(Number.isInteger))) return null;
     if (z.phase === "shop" && !(Array.isArray(z.foods) && z.foods.every(b => isInt(b, PETS.length - 1)) && z.goods?.length === 3 - z.foods.length && z.goods.every(k => isInt(k, CARDS.length - 1)))) return null;
     if (["card", "duel", "duel-end"].includes(z.phase) && !isInt(z.ev, EVENTS.length - 1)) return null;
+    if (["duel", "duel-end"].includes(z.phase) && z.ev === REGISTRATION && !(z.estimate === null && z.rows?.length === COURSE_ROWS && z.rows.every(r => r?.length === 3 && /^\d\d-\d{4}$/.test(r[0]) && COURSES[r[1]]?.[r[2]]) && z.ord?.length === COURSE_ROWS && z.rows.every((_, i) => z.ord.includes(i)))) return null;
     if (z.phase === "duel-end" && !(Number.isInteger(z.winner) && z.winner >= -1 && z.winner < number && typeof z.info === "string")) return null;
     if (z.phase === "duel-end" && z.estimate !== null && !(z.guesses?.length === number && z.guesses.every(t => Number.isInteger(t) && t >= -1 && t < 1e9))) return null;
     if (["pet", "fed"].includes(z.phase) && !isInt(z.pet, PETS.length - 1)) return null;
@@ -129,6 +130,13 @@ const drawEstimate = () => {
   const pool = fresh.length ? fresh : free.length ? free : all, q = pool[random(pool.length)];
   seen.push("estimate" + q); writeStore(localStorage, "qp-seen", seen);
   return { estimate: q, gone: [...s.gone, "estimate" + q], since: 0 };
+};
+const drawCourses = () => {   // the list for the course registration, prefers courses this device has not seen yet
+  const numbers = l => l.filter(k => typeof k === "string" && k.startsWith("course")).map(k => +k.slice(6)), used = numbers(s.gone), known = [...new Set([...used, ...numbers(seen)])];
+  if (known.length >= COURSES.length) seen = seen.filter(k => !k.startsWith("course"));
+  const rows = courseList(known.length < COURSES.length ? known : used, random), key = "course" + rows[0][1];
+  seen.push(key); writeStore(localStorage, "qp-seen", seen);
+  return { rows, ord: shuffle(rows.map((_, i) => i)), gone: [...s.gone, key] };
 };
 const choose = k => {
   if (s.phase !== "choose") return;
@@ -231,6 +239,7 @@ const arrived = (next = s.players) => {   // effect of the field after a categor
   if (p.pos && meeting.length > 1 && meeting.includes(s.turn)) return commit({ phase: "card", ev: COIN_DUEL, duelists: meeting, stakes: sp.map((p, i) => meeting.includes(i) ? Math.min(STAKE, p.coins) : 0), estimate: null, players: sp });
   if (fieldType === "green") { const deck = EVENTS.flatMap((e, i) => !e.canUse || activePlayers(sp).every(w => e.canUse(sp[w], others(sp, w).map(i => sp[i]))) ? Array(e.weight).fill(i) : []); return commit({ phase: "card", duelists: activePlayers(sp), ev: deck[random(deck.length)], players: sp, ...(estimateDue() ? drawEstimate() : { estimate: null }) }); }
   if (SPECIALS[fieldType]) return startSpecial(sp, fieldType);
+  if (fieldType === "course") return commit({ phase: "card", ev: REGISTRATION, duelists: activePlayers(sp), estimate: null, players: sp });
   if (fieldType === "blue") return nextTurn(sp);   // coinField has already paid the coins
   const delta = -Math.min(RED_COINS, p.coins);
   p.coins += delta; commit({ phase: "field", kind: fieldType, delta, pot: s.pot - delta, players: sp });
@@ -321,21 +330,32 @@ const mayAnswer = i => session.mode === "local" || (session.mode === "bot" ? i =
 const allDone = () => duel.z.duelists.every(i => duel.a[i] || isAbsent(i));
 const duelGuess = (i, guess, ms) => {
   if (!duel || !duel.active || duel.a[i]) return;
+  if (duel.wrong && guess) return wrongCourse(i, guess);
   duel.a[i] = { guess, ms: ms ?? performance.now() - duel.t0 };
   const field = document.querySelector(`.side[data-i="${i}"]`);
-  if (field && mayAnswer(i)) { field.querySelectorAll("[data-a]").forEach(b => { b.disabled = true; if (+b.dataset.a === guess) b.classList.add(guess ? "no" : "ok"); }); field.querySelector(".status").textContent = guess ? "Falsch, 0 Punkte" : "Richtig!"; guess ? beep(300, 220) : beep(660, 880); }
+  if (field && mayAnswer(i)) { field.querySelectorAll("[data-a]").forEach(b => { b.disabled = true; if (+b.dataset.a === guess) b.classList.add(guess ? "no" : "ok"); }); field.querySelector(".status").textContent = guess ? "Falsch, 0 Punkte" : duel.wrong ? "Angemeldet!" : "Richtig!"; guess ? beep(300, 220) : beep(660, 880); }
   if (mayAnswer(i)) { const before = readStore(sessionStorage, "qp-guesses"); writeStore(sessionStorage, "qp-guesses", { n: duel.z.n, a: { ...(before?.n === duel.z.n ? before.a : {}), [i]: duel.a[i] } }); }   // stays valid after a reload
   if (session.mode === "online" && i === session.me) Net.answer({ n: duel.z.n, guess, ms: duel.a[i].ms });
   if (!controls(duel.z)) return;
   if (allDone()) evaluate();
   else if (guess === 0) session.mode === "online" ? duelLater(evaluate, 1300) : evaluate();   // online, wait a moment in case somebody else was faster
 };
+// Course registration: a wrong course does not end the round, but it stays crossed out and the list is locked for a moment. Only the player's own browser knows about it.
+const wrongCourse = (i, row) => {
+  const d = duel, now = performance.now(); if (now < d.lock[i] || d.wrong[i].includes(row)) return;
+  d.wrong[i].push(row); d.lock[i] = now + COURSE_LOCK * 1000;
+  const field = document.querySelector(`.side[data-i="${i}"]`); if (!field) return;
+  const status = field.querySelector(".status"), rows = field.querySelectorAll("[data-a]");
+  beep(300, 220); status.textContent = `Falscher Kurs! ${COURSE_LOCK} Sekunden gesperrt`; field.classList.add("locked");
+  rows.forEach(b => { b.disabled = true; if (+b.dataset.a === row) b.classList.add("no"); });
+  duelLater(() => { if (d.a[i]) return; status.textContent = "Weiter geht’s!"; field.classList.remove("locked"); rows.forEach(b => { b.disabled = d.wrong[i].includes(+b.dataset.a); }); }, COURSE_LOCK * 1000);
+};
 const checkRivals = () => {   // take over answers that have arrived from the others
   for (const i of duel ? others(duel.z.players, session.me) : []) {
     const g = answers[i];
     if (!duel || !duel.z.duelists.includes(i) || duel.a[i] || !g || g.n !== duel.z.n || !Number.isInteger(g.guess) || !Number.isFinite(g.ms)) continue;
     if (duel.estimate) { if (g.guess >= -1 && g.guess < 1e9) estimateGuess(i, g.guess, g.ms); }
-    else if (duel.active && g.guess >= 0 && g.guess < 4) duelGuess(i, g.guess, g.ms);
+    else if (duel.active && g.guess >= 0 && g.guess < (duel.wrong ? 1 : 4)) duelGuess(i, g.guess, g.ms);
   }
 };
 // Whoever may walk after the duel rolls. That is impossible at the gate, where they get coins instead.
@@ -353,7 +373,7 @@ const evaluate = () => {
   const w = correct[0] ?? -1, sp = structuredClone(z.players), before = sp.map(p => p.pos);
   const info = w < 0 ? "" : duelReward(z, w, sp);
   stopDuel();
-  commit({ phase: "duel-end", winner: w, info, before, players: sp });
+  commit({ phase: "duel-end", winner: w, info, before, players: sp, ms: w < 0 ? 0 : Math.round(a[w].ms) });
 };
 
 // ---------- Estimates: everybody enters a number, the closest one wins ----------
@@ -407,11 +427,15 @@ addEventListener("keydown", e => {
   const t = /^\d$/.test(e.key) ? e.key : { Backspace: "back", Enter: "ok" }[e.key];
   if (t) { e.preventDefault(); duel.pad(t); }
 });
-const KEYS = [["q", "w", "a", "s"], ["o", "p", "k", "l"]];
+const KEYS = [["q", "w", "a", "s"], ["o", "p", "k", "l"]], COURSE_KEYS = [["q", "w", "e", "r", "a", "s", "d", "f"], ["u", "i", "o", "p", "h", "j", "k", "l"]];
 addEventListener("keydown", e => {
   if (!duel?.active || session.mode !== "local" || e.repeat || e.ctrlKey || e.metaKey) return;
-  KEYS.forEach((t, i) => { const n = t.indexOf(e.key.toLowerCase()); if (n >= 0) duelGuess(i, duel.z.ord[n]); });
+  (duel.wrong ? COURSE_KEYS : KEYS).forEach((t, i) => { const n = t.indexOf(e.key.toLowerCase()); if (n >= 0 && !(duel.wrong && performance.now() < duel.lock[i])) duelGuess(i, duel.z.ord[n]); });
 });
+const courseHtml = ([number, k, v]) => `<b>${esc(number)}</b><span>${esc(COURSES[k][v])}</span>`;
+const wantedHtml = (z, place = "Nur noch 1 Platz frei") => `<div class="wanted"><small>${place}</small><p>${courseHtml(z.rows[0])}</p></div>`;
+const courseSide = (z, i) => `<section class="side" data-i="${i}" style="--c:${COLORS[i]}"><div class="qhead"><b class="who">${esc(z.players[i].name)}</b><span class="status" role="status">Schnell anmelden!</span></div>${wantedHtml(z)}
+    <div class="courses">${z.ord.map((o, n) => `<button type="button" data-a="${o}">${session.mode === "local" ? `<kbd>${COURSE_KEYS[i][n].toUpperCase()}</kbd>` : ""}${courseHtml(z.rows[o])}</button>`).join("")}</div></section>`;
 const side = (z, i) => {
   const q = category(z.f[0]).questions[z.f[1]];
   return `<section class="side" data-i="${i}" style="--c:${COLORS[i]}"><div class="qhead"><b class="who">${esc(z.players[i].name)}</b><span class="status" role="status"></span></div><h2>${esc(q.f)}</h2>
@@ -421,18 +445,19 @@ const side = (z, i) => {
 const spectatorHtml = (z, pair) => { const q = category(z.f[0]).questions[z.f[1]]; return `<div class="qhead"><b class="who">${pair}</b><span>Du siehst zu</span></div><h2>${esc(q.f)}</h2><div class="ans">${z.ord.map(o => `<button type="button" disabled>${esc(q.a[o])}</button>`).join("")}</div>`; };
 const showDuel = z => {
   stopDuel(); duel = { z, a: z.players.map(() => null), active: false, t0: 0 };
+  const course = z.ev === REGISTRATION, seconds = course ? COURSE_TIME : ANSWER_TIME; if (course) Object.assign(duel, { wrong: z.players.map(() => []), lock: z.players.map(() => 0) });
   const who = z.duelists.filter(mayAnswer), e = EVENTS[z.ev], pair = z.duelists.map(i => esc(z.players[i].name)).join(" gegen ");
-  const number = n => { modal(`<p class="big">${e.name}</p><p class="count">${n}</p><p>${who.length > 1 ? "Beide antworten gleichzeitig!" : !who.length ? pair : z.duelists.length > 2 ? "Sei schneller als die anderen!" : isCrowd(z) ? `Sei schneller als ${esc(z.players[z.duelists.find(i => i !== who[0])].name)}!` : "Sei schneller als dein Gegner!"}</p>`, "win"); beep(440); };
+  const number = n => { modal(`<p class="big">${e.name}</p><p class="count">${n}</p>${course ? wantedHtml(z, "Merk dir diesen Kurs") : ""}<p>${course ? "Gleich öffnet die Anmeldung. Sei zuerst drin!" : who.length > 1 ? "Beide antworten gleichzeitig!" : !who.length ? pair : z.duelists.length > 2 ? "Sei schneller als die anderen!" : isCrowd(z) ? `Sei schneller als ${esc(z.players[z.duelists.find(i => i !== who[0])].name)}!` : "Sei schneller als dein Gegner!"}</p>`, "win"); beep(440); };
   number(3); duelLater(() => number(2), 1000); duelLater(() => number(1), 2000);
   duelLater(() => {
     beep(880);
-    const m = modal(`${who.length ? who.map(i => side(z, i)).join("") : spectatorHtml(z, pair)}<div class="time" aria-hidden="true"><i id="time-bar"></i></div>`, who.length > 1 ? "duo" : "");
-    $("modal").classList.toggle("full", who.length > 1);
-    $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: ANSWER_TIME * 1000, fill: "forwards" });
+    const m = modal(`${who.length ? who.map(i => (course ? courseSide : side)(z, i)).join("") : course ? wantedHtml(z) : spectatorHtml(z, pair)}<div class="time" aria-hidden="true"><i id="time-bar"></i></div>`, `${who.length > 1 ? "duo" : ""} ${course ? "portal" : ""}`);
+    $("modal").classList.toggle("full", who.length > 1 || course);
+    $("time-bar").animate([{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }], { duration: seconds * 1000, fill: "forwards" });
     m.querySelectorAll(".side").forEach(f => f.querySelectorAll("[data-a]").forEach(b => b.onpointerdown = b.onclick = () => duelGuess(+f.dataset.i, +b.dataset.a)));
     duel.active = true; duel.t0 = performance.now();
-    if (session.mode === "bot") duelLater(() => duelGuess(1, Math.random() < .55 ? 0 : 1 + random(3)), 3500 + random(6000));
-    if (controls(z)) duelLater(evaluate, ANSWER_TIME * 1000 + (session.mode === "online" ? 1800 : 0));
+    if (session.mode === "bot") duelLater(() => duelGuess(1, course || Math.random() < .55 ? 0 : 1 + random(3)), 3500 + random(6000));
+    if (controls(z)) duelLater(evaluate, seconds * 1000 + (session.mode === "online" ? 1800 : 0));
     const before = readStore(sessionStorage, "qp-guesses"); if (before?.n === z.n) who.forEach(i => before.a[i] && duelGuess(i, before.a[i].guess, before.a[i].ms));
     checkRivals();
   }, 3000);
@@ -463,6 +488,9 @@ const estimateHtml = z => {
     <div class="guesses">${z.duelists.map(i => [z.players[i], i]).map(([p, i]) => `<div class="${z.winner === i ? "won" : ""}" style="--c:${COLORS[i]}"><b>${esc(p.name)}</b><strong>${z.guesses[i] < 0 ? "keine Schätzung" : numberText(z.guesses[i], q)}</strong><span>${z.guesses[i] < 0 ? "" : z.guesses[i] === q.number ? "genau richtig!" : `${numberText(Math.abs(z.guesses[i] - q.number), q.unit === "Jahr" ? { unit: "Jahre" } : q)} daneben`}</span></div>`).join("")}</div>
     <p class="res">${z.winner < 0 ? "Niemand hat geschätzt" : `${esc(z.players[z.winner].name)} liegt ${z.duelists.length > 2 ? "am nächsten" : "näher"} dran und ${esc(z.info)}`}</p>`;
 };
+const registrationHtml = z => `<div class="qhead" style="--k:#2e7f96"><span class="tag">Uni-Portal</span><span class="who">${EVENTS[z.ev].name}</span></div>
+  ${wantedHtml(z, z.winner < 0 ? "Zeit abgelaufen" : "Kurs voll")}<p class="big res" style="color:var(--${z.winner < 0 ? "bad" : "ok"})">${z.winner < 0 ? "Alle landen auf der Warteliste" : `${esc(z.players[z.winner].name)} ist drin und ${esc(z.info)}`}</p>
+  ${z.winner < 0 ? "" : `<p>Angemeldet nach ${(z.ms / 1000).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Sekunden. ${z.duelists.length > 2 ? "Die anderen stehen" : `${esc(z.players[z.duelists.find(i => i !== z.winner)]?.name ?? "Niemand")} steht`} auf der Warteliste.</p>`}`;
 const questionHtml = z => {
   const k = category(z.f[0]), q = k.questions[z.f[1]], done = z.phase !== "question";
   return `<div class="qhead" style="--c:${COLORS[z.turn]};--k:${k.color}"><span class="tag">${esc(k.name)}</span><span class="who">${z.phase === "duel-end" ? EVENTS[z.ev].name : z.second ? "Zweite Chance!" : `${turnName(z)} antwortet`}</span></div>
@@ -605,15 +633,15 @@ const show = async (z, g) => {
     await pause(1900); if (g === generation && controls(z) && s === z) afterShop(structuredClone(z.players));
   } else if (z.phase === "card") {
     beep(523, 698, 880);
-    $("dock").innerHTML = `<p class="big">${z.between ? `Jede ${ESTIMATE_EVERY}. Frage ist eine Schätzfrage für alle` : z.ev === COIN_DUEL ? z.duelists.map(i => `${esc(z.players[i].name)} setzt ${z.stakes[i]}`).join(", ") : `Grünes Feld: ${name} zieht eine Ereigniskarte`}</p>`;
+    $("dock").innerHTML = `<p class="big">${z.between ? `Jede ${ESTIMATE_EVERY}. Frage ist eine Schätzfrage für alle` : z.ev === COIN_DUEL ? z.duelists.map(i => `${esc(z.players[i].name)} setzt ${z.stakes[i]}`).join(", ") : z.ev === REGISTRATION ? `${name} öffnet das Uni-Portal, alle machen mit` : `Grünes Feld: ${name} zieht eine Ereigniskarte`}</p>`;
     modal(cardHtml({ ...EVENTS[z.ev], text: eventText(z) }), "win draw");
-    await pause(3800); if (g === generation && controls(z) && s === z) commit({ phase: "duel", ...(z.estimate === null ? drawQuestion(random(CATEGORIES.length)) : {}) });
+    await pause(3800); if (g === generation && controls(z) && s === z) commit({ phase: "duel", ...(z.ev === REGISTRATION ? drawCourses() : z.estimate === null ? drawQuestion(random(CATEGORIES.length)) : {}) });
   } else if (z.phase === "duel") {
-    $("dock").innerHTML = `<p class="big">${z.estimate === null ? "Wer zuerst richtig antwortet, gewinnt" : z.duelists.length > 2 ? "Wer am nächsten dran ist, gewinnt" : "Wer näher dran ist, gewinnt"}</p>`;
+    $("dock").innerHTML = `<p class="big">${z.ev === REGISTRATION ? "Wer zuerst im richtigen Kurs ist, gewinnt" : z.estimate === null ? "Wer zuerst richtig antwortet, gewinnt" : z.duelists.length > 2 ? "Wer am nächsten dran ist, gewinnt" : "Wer näher dran ist, gewinnt"}</p>`;
     z.estimate === null ? showDuel(z) : showEstimate(z);
   } else if (z.phase === "duel-end") {
-    modal(z.estimate === null ? questionHtml(z) : estimateHtml(z)); z.winner >= 0 ? beep(523, 659, 784) : beep(300, 220);
-    $("dock").innerHTML = `<p class="big">${z.winner < 0 ? z.ev === COIN_DUEL ? `${z.duelists.length > 2 ? "Alle" : "Beide"} behalten ihren Einsatz` : "Niemand gewinnt diese Runde" : `${esc(z.players[z.winner].name)} gewinnt das Duell`}</p>`;
+    modal(z.ev === REGISTRATION ? registrationHtml(z) : z.estimate === null ? questionHtml(z) : estimateHtml(z), z.ev === REGISTRATION ? "win" : ""); z.winner >= 0 ? beep(523, 659, 784) : beep(300, 220);
+    $("dock").innerHTML = `<p class="big">${z.winner < 0 ? z.ev === COIN_DUEL ? `${z.duelists.length > 2 ? "Alle" : "Beide"} behalten ihren Einsatz` : z.ev === REGISTRATION ? "Niemand hat den Platz bekommen" : "Niemand gewinnt diese Runde" : z.ev === REGISTRATION ? `${esc(z.players[z.winner].name)} schnappt sich den letzten Platz` : `${esc(z.players[z.winner].name)} gewinnt das Duell`}</p>`;
     await pause(z.estimate === null ? 3000 : 5000); if (g !== generation) return;
     modal(""); await moveAll(); await pause(300); if (g !== generation) return;
     if (controls(z) && s === z) duelRolls(z, z.winner) ? commit({ phase: "ready-to-roll", move: { who: z.winner, kind: "duel", rest: 0, stopped: false } }) : nextTurn();
@@ -720,6 +748,7 @@ const rulesHtml = () => `<details id="rules"><summary>Spielregeln und Felder</su
       <li>${spotIcon("wheel")}Glücksrad: Münzen, eine Karte, Platztausch oder eine Niete.</li>
       <li>${spotIcon("tax")}Finanzamt: Nachzahlung (${TAX_BILL} Münzen), Steuerprüfung (die Hälfte deiner Münzen) oder Soli (alle zahlen ${TAX_ALL}). Ganz selten gibt es ${TAX_REFUND} Münzen zurück.</li>
       <li>${spotIcon("pot")}WG-Kasse: Was ihr auf roten Feldern, am Blitzer und ans Finanzamt verliert, sammelt sich hier. Wer genau auf dem Feld landet, bekommt alles. Der Stand steht auf dem Feld und unten am Rand. Danach liegen wieder ${POT_START} Münzen drin.</li>
+      <li><i style="background:#2e7f96">✓</i>Kursanmeldung: Das Minispiel für alle. Ihr seht dieselbe Kursliste, und in einem Kurs ist noch ein Platz frei. Wer Nummer und Name zuerst richtig antippt, bekommt ${COURSE_COINS} Münzen. Ein falscher Kurs sperrt dich ${COURSE_LOCK} Sekunden. Nach ${COURSE_TIME} Sekunden ist die Anmeldung zu.</li>
       <li><i style="background:#7d3f98">S</i>Spätis am Wegrand: Läufst du vorbei, kannst du mit deinen Münzen eine Karte kaufen und sie später einsetzen.</li>
       <li>Schätzfragen: Jede ${ESTIMATE_EVERY}. Frage schätzen alle eine Zahl. Wer am nächsten dran ist, gewinnt. Bei Gleichstand zählt die schnellere Antwort.</li>
       <li>Würfelkarten aus dem Laden, für den Wurf nach deiner nächsten richtigen Antwort: ${CARDS.filter(k => k.dice).map(k => `${k.name} (${k.short})`).join(", ")}.</li>

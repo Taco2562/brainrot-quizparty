@@ -4,6 +4,7 @@ const games = +process.argv[2] || 300, knowledge = .68, game = read("game.js");
 const cut = (from, to) => between(game, from, to);
 
 const simulate = new Function("knowledge", `${read("questions.js")}\n${read("cards.js")}
+${read("courses.js")}
 const random = n => Math.floor(Math.random() * n), shuffle = list => { list = [...list]; for (let i = list.length - 1; i > 0; i--) { const j = random(i + 1); [list[i], list[j]] = [list[j], list[i]]; } return list; };
 const Board = { petSpot: i => [i * 60, (i * 37) % 500] }, beep = () => {}, localStorage = 0, writeStore = () => {}, session = { mode: "local" };
 let s, seen = [], turnTimer = 0, watch;
@@ -37,7 +38,7 @@ const steps = {
     buy(goods.length && Math.random() < .8 ? goods[random(goods.length)] : null);
   },
   pet: p => feed(p.food[s.pet]), fed: () => afterShop(structuredClone(s.players)),
-  card: () => commit({ phase: "duel", ...(s.estimate === null ? drawQuestion(random(CATEGORIES.length)) : {}) }),
+  card: () => commit({ phase: "duel", ...(s.ev === REGISTRATION ? drawCourses() : s.estimate === null ? drawQuestion(random(CATEGORIES.length)) : {}) }),
   duel() {
     const winner = Math.random() < .12 && s.estimate === null ? -1 : s.duelists[random(s.duelists.length)];
     const players = structuredClone(s.players), before = players.map(p => p.pos);

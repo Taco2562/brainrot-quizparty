@@ -30,7 +30,9 @@ const REJECT_FIELDS = 5, REJECT_COINS = 5, LEAP_FIELDS = 2, LEAPS_LATER = 2, WEB
 const ESTIMATE_EVERY = 5;   // every 5th question of a game is an estimate for everybody
 // Special fields lie beside the building they belong to: tax office, shisha bars, stops of the city train, flats. Shops, the speed camera and the gate stay blue.
 const SPECIAL_FIELDS = { tax: [3, 15], wheel: [6, 27], train: [12, 21, 29, 35], pot: [14, 32, 40] };
-const fieldKind = i => RED_FIELDS.includes(i) ? "red" : GREEN_FIELDS.includes(i) ? "green" : Object.keys(SPECIAL_FIELDS).find(k => SPECIAL_FIELDS[k].includes(i)) ?? "blue";
+const fieldKind = i => COURSE_FIELDS.includes(i) ? "course" : RED_FIELDS.includes(i) ? "red" : GREEN_FIELDS.includes(i) ? "green" : Object.keys(SPECIAL_FIELDS).find(k => SPECIAL_FIELDS[k].includes(i)) ?? "blue";
+// Course registration: the mini game for everybody. Whoever picks the right course first gets the coins. A wrong pick locks the list for some seconds.
+const COURSE_FIELDS = [11, 23, 36], COURSE_COINS = 10, COURSE_LOCK = 3, COURSE_TIME = 20;
 const steal = (ofName, to, n) => { const m = Math.min(n, ofName.coins); ofName.coins -= m; to.coins += m; return m; };
 
 // Cards from the shop. run(me, rival, buff) changes the game state when the card is used, move = steps to walk at once.
@@ -80,12 +82,14 @@ const EVENTS = [
   { name: "Schatztruhe", weight: 1, text: "Wer zuerst richtig antwortet, bekommt eine Karte aus dem Laden geschenkt.", icon: "M3 11h18v9H3zM3 11q0-6 5-6h8q5 0 5 6M12 10v4", run: s => { if (s.cards.length >= MAX_CARDS) { s.coins += 8; return "hat keinen Platz für eine Karte und bekommt 8 Münzen"; } const normal = CARDS.map((_, i) => i).filter(i => !CARDS[i].rare), k = normal[Math.floor(Math.random() * normal.length)]; s.cards.push(k); return `bekommt die Karte „${CARDS[k].name}“`; } },
   { name: "Platztausch", weight: 1, text: "Antwortet der Hintere zuerst richtig, tauscht ihr die Plätze. Gewinnt der Vordere, bekommt er 8 Münzen.", icon: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4", many: "Wer zuerst richtig antwortet, tauscht den Platz mit dem Ersten. Gewinnt der Erste selbst, bekommt er 8 Münzen.", canUse: (s, l) => l.some(v => v.pos !== s.pos), run: (s, l) => { const v = frontmost(l); if (s.pos < v.pos) { [s.pos, v.pos] = [v.pos, s.pos]; return l.length > 1 ? `tauscht den Platz mit ${v.name}` : "tauscht die Plätze"; } s.coins += 8; return "bekommt 8 Münzen"; } },
   { name: "Kartendieb", weight: 1, text: "Wer zuerst richtig antwortet, klaut dem Gegner eine Karte. Geht das nicht, nimmt er ihm bis zu 5 Münzen ab.", many: "Wer zuerst richtig antwortet, klaut dem Gegner mit den meisten Karten eine davon. Geht das nicht, nimmt er dem reichsten bis zu 5 Münzen ab.", canUse: (s, l) => l.some(v => v.coins > 0 || (v.cards.length && s.cards.length < MAX_CARDS)), icon: "M4 7h9v13H4zM9 7V4h10v13h-6M7 13h3", run: (s, l) => { let v = l.reduce((a, b) => b.cards.length > a.cards.length ? b : a); if (v.cards.length && s.cards.length < MAX_CARDS) { const [k] = v.cards.splice(Math.floor(Math.random() * v.cards.length), 1); s.cards.push(k); return `klaut die Karte „${CARDS[k].name}“${ofName(l, v)}`; } v = richest(l); const n = steal(v, s, 5); return `nimmt sich ${n} ${n === 1 ? "Münze" : "Münzen"}${ofName(l, v)}`; } },
-  // The last two are never drawn as cards: the estimate round between two turns and the duel on a shared field
+  // The last three are never drawn as cards: the course registration on its own fields, the duel on a shared field and the estimate round between two turns
+  { name: "Kursanmeldung", weight: 0, text: `Nur noch ein Platz frei! Wer sich zuerst im richtigen Kurs anmeldet, bekommt ${COURSE_COINS} Münzen. Nummer und Name müssen stimmen. Ein falscher Klick sperrt dich ${COURSE_LOCK} Sekunden.`, icon: "M4 4h16v16H4zM4 9h16M7 6.5h.01M10 6.5h.01M8 14.5l3 3 5-5.5", run: s => { s.coins += COURSE_COINS; return `bekommt ${COURSE_COINS} Münzen`; } },
   { name: "Münzduell", weight: 0, text: "Ihr steht auf demselben Feld und setzt beide 5 Münzen. Wer weniger hat, setzt alles. Wer zuerst richtig antwortet, bekommt den Einsatz des anderen.", icon: "M3 5l12 12M21 5 9 17M5 15l4 4M19 15l-4 4M4 20l2-2M20 20l-2-2", many: "Wer auf demselben Feld steht, setzt 5 Münzen. Wer weniger hat, setzt alles. Wer davon zuerst richtig antwortet, bekommt alle Einsätze.", run: (s, l, stakes) => { const n = l.reduce((sum, v, i) => sum + steal(v, s, stakes[i]), 0); return `gewinnt ${n} ${n === 1 ? "Münze" : "Münzen"}`; } },
   { name: "Schätzrunde", weight: 0, text: "Wer zuerst richtig antwortet, würfelt und läuft so viele Felder vor.", icon: "M4 20h16M7 20V10M12 20V4M17 20v-7M5 6l2-2 2 2", roll: "forward", multiplier: 1 },
 ];
 
-const ESTIMATE_ROUND = EVENTS.findIndex(e => e.name === "Schätzrunde"), COIN_DUEL = EVENTS.findIndex(e => e.name === "Münzduell"), STAKE = 5;
+
+const ESTIMATE_ROUND = EVENTS.findIndex(e => e.name === "Schätzrunde"), COIN_DUEL = EVENTS.findIndex(e => e.name === "Münzduell"), REGISTRATION = EVENTS.findIndex(e => e.name === "Kursanmeldung"), STAKE = 5;
 
 // Special fields. One outcome is drawn when somebody lands there, weight = frequency. The window shows it first, then run(t) takes effect and returns what happened.
 // t = { sp: players (may be changed), who, rivals: indexes of the others, victim, pot: coins in the shared kitty (may be changed) }
