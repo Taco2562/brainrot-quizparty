@@ -471,7 +471,7 @@ const show = async (z, g) => {
     $("dock").querySelectorAll("[data-h]").forEach(b => b.onclick = () => {
       if (!me || s !== z) return;
       const k = CARDS[z.players[z.turn].cards[+b.dataset.h]], works = usable(z, +b.dataset.h), choices = k.whom ? victimsFor(z, CARDS.indexOf(k)) : [];
-      const m = modal(`${cardHtml(k)}${works ? "" : `<p>${k.otherwise}</p>`}${choices.length > 1 ? `<p>Wen soll es treffen?</p>` : ""}<div class="acts">${choices.length > 1 ? choices.map((i, n) => `<button type="button" class="go" ${n ? "" : `id="use-card"`} data-o="${i}" style="background:${COLORS[i]};color:#fff">${esc(z.players[i].name)}</button>`).join("") : `<button type="button" class="go" id="use-card" data-o="${choices[0] ?? -1}" ${works ? "" : "disabled"}>Einsetzen</button>`}<button type="button" class="secondary" id="put-back">Aufheben</button></div>`, "win");
+      const m = modal(`${cardHtml(k)}${works ? "" : `<p>${k.otherwise}</p>`}${choices.length > 1 ? `<p>Wen soll es treffen?</p>` : ""}<div class="acts">${choices.length > 1 ? choices.map((i, n) => `<button type="button" class="go" ${n ? "" : `id="use-card"`} data-o="${i}" style="--s:${COLORS[i]};color:#fff">${esc(z.players[i].name)}</button>`).join("") : `<button type="button" class="go" id="use-card" data-o="${choices[0] ?? -1}" ${works ? "" : "disabled"}>Einsetzen</button>`}<button type="button" class="secondary" id="put-back">Aufheben</button></div>`, "win");
       m.querySelectorAll("[data-o]").forEach(o => o.onclick = () => s === z && playCard(+b.dataset.h, +o.dataset.o)); m.querySelector("#put-back").onclick = () => modal("");
     });
     $("dock").querySelectorAll(".cat").forEach(b => b.onclick = () => me && s === z && choose(+b.dataset.k));
