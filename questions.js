@@ -187,7 +187,7 @@ Welche berühmten „Patente“ besitzt der legendäre Kapitän zur See aus der 
 Welcher Berliner YouTube- und Twitch-Kultspruch aus einer alten Party-Doku feierte nach 2020 ein riesiges Comeback? „Haben wir noch …?“|Pepps|Bier|Döner|WLAN
 Welche TV-Sendung lieferte mit „Die Jungs von der Straße sind mir heilig“ den legendären Reeperbahn-Penny-Markt-Kult?|Spiegel TV|Galileo|ZDF Magazin Royale|WISO` },
 
-{ id: "tiktok_brainrot", name: "TikTok Brainrot (18+)", color: "#dc2626", questions: `
+{ id: "tiktok_brainrot", name: "Social Media", color: "#dc2626", questions: `
 Mit welcher absurd hohen Zahl an Männern in 12 Stunden sprengte Bonnie Blue Anfang 2025 das Internet?|1057|100|365|690
 Wie heißt Bonnie Blue mit bürgerlichem Namen?|Tia Billinger|Bonnie Taylor|Mia Bluemchen|Chloe Summers
 Was machte Bonnie Blue beruflich, bevor sie mit dem Bang-Bus- und Rekord-Content viral ging?|Sie war Recruiterin im Gesundheitswesen|Sie war Grundschullehrerin|Sie war Flugbegleiterin|Sie war Fitness-Influencerin
